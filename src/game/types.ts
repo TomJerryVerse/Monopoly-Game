@@ -58,7 +58,7 @@ export type AppearanceSkinId =
   | 'fire'
   | 'lemon';
 
-export type TeamId = 'ICE' | 'FIRE';
+export type TeamId = 'ICE' | 'FIRE' | 'MINT' | 'GOLD';
 
 export interface BoardSpace {
   index: number;
@@ -272,6 +272,14 @@ export interface LobbySeat {
   color: string;
   skin?: AppearanceSkinId;
   tokenShape: PlayerState['tokenShape'];
+  team?: TeamId;
+}
+
+export interface TeamRequest {
+  id: string;
+  fromId: string;
+  toId: string;
+  createdAt: number;
 }
 
 export interface LobbyState {
@@ -284,6 +292,8 @@ export interface LobbyState {
   spectators: string[];
   kickedUntilById: Record<string, number>;
   started: boolean;
+  teamPairs?: Array<[string, string]>;
+  teamRequests?: TeamRequest[];
 }
 
 export interface BannerEvent {
@@ -329,6 +339,10 @@ export type F4TMessagePayload =
   | { type: 'REQ_LEAVE' }
   | { type: 'REQ_SWAP_SEAT'; targetSeat: number }
   | { type: 'REQ_SET_COLOR'; color: string; skin?: AppearanceSkinId }
+  | { type: 'REQ_TEAM_SEND'; targetId: string }
+  | { type: 'REQ_TEAM_ACCEPT'; requestId: string }
+  | { type: 'REQ_TEAM_REJECT'; requestId: string }
+  | { type: 'REQ_TEAM_LEAVE' }
   | { type: 'REQ_ACTION'; action: GameAction }
   | { type: 'LOBBY_SYNC'; lobby: LobbyState }
   | { type: 'STATE_SYNC'; lobby: LobbyState; game: GameState | null }

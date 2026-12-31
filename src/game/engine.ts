@@ -17,7 +17,9 @@ import {
   LogEntry,
   PlayerState,
   PropertyState,
+  TeamId,
 } from './types';
+import { TEAM_META } from './teams';
 
 export const TURN_DURATION_MS = 95_000;
 export const TURN_EXTEND_MS = 60_000;
@@ -60,9 +62,11 @@ function addLog(
 export function createInitialGameState(
   seats: LobbySeat[],
   playerNames?: Record<string, string>,
-  settings?: Partial<GameSettings>
+  settings?: Partial<GameSettings>,
+  options?: { explicitTeams?: Record<string, TeamId | undefined> }
 ): GameState {
   const mergedSettings: GameSettings = { ...DEFAULT_GAME_SETTINGS, ...settings };
+  const hasExplicitSeatTeams = seats.some((s) => s.team !== undefined);
 
   const basePlayers: PlayerState[] = seats
     .slice()
@@ -75,7 +79,15 @@ export function createInitialGameState(
       isBot: seat.isBot,
       color: seat.color,
       skin: seat.skin,
-      team: mergedSettings.teamsMode ? (idx % 2 === 0 ? 'ICE' : 'FIRE') : undefined,
+      team: mergedSettings.teamsMode
+        ? options?.explicitTeams
+          ? options.explicitTeams[seat.userId]
+          : hasExplicitSeatTeams
+            ? seat.team
+            : idx % 2 === 0
+              ? 'ICE'
+              : 'FIRE'
+        : undefined,
       tokenShape: seat.tokenShape,
       cash: mergedSettings.startingCash,
       position: 0,
@@ -393,7 +405,7 @@ function chargePlayer(
 
 function checkWinner(state: GameState): boolean {
   const alive = getActivePlayers(state);
-  if (state.settings.teamsMode && alive.length > 0) {
+  if (state.settings.teamsMode && alive.length > 0 && alive.every((p) => Boolean(p.team))) {
     const teamsAlive = new Set(alive.map((p) => p.team).filter(Boolean));
     if (teamsAlive.size === 1) {
       const winTeam = [...teamsAlive][0]!;
@@ -405,7 +417,7 @@ function checkWinner(state: GameState): boolean {
       state.pendingTax = null;
       addLog(
         state,
-        `${winTeam === 'ICE' ? 'Blue Ice' : 'Orange Fire'} Team wins Monopoly Game!`,
+        `${TEAM_META[winTeam].label} Team wins Monopoly Game!`,
         alive[0].id,
         'gain'
       );
