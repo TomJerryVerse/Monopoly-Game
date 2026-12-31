@@ -190,6 +190,7 @@ export interface PendingDebt {
   creditorId: string | null;
   amount: number;
   reason: string;
+  payEachAmount?: number;
 }
 
 export interface PendingTaxChoice {

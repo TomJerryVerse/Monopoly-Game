@@ -571,8 +571,10 @@ function drawCard(
         addLog(state, `${player.name} paid $${eff.amount} to each player ($${total}).`, player.id, 'pay');
         finishLandingPhase(state);
       } else {
-        for (const o of others) o.cash += eff.amount;
         chargePlayer(state, player.id, null, total, 'Chairman fee');
+        if (state.pendingDebt?.debtorId === player.id) {
+          state.pendingDebt.payEachAmount = eff.amount;
+        }
       }
       break;
     }
@@ -825,11 +827,15 @@ function completeBankruptcy(
   }
 
   const remainingCash = debtor.cash + buildingCash;
+  const activeDebt = state.pendingDebt?.debtorId === debtorId ? state.pendingDebt : null;
+  const isDebtorTurn = getCurrentPlayer(state).id === debtorId;
   debtor.cash = 0;
   debtor.bankrupt = true;
-  state.pendingDebt = null;
-  state.pendingTax = null;
-  state.tradeOffer = null;
+  if (activeDebt) state.pendingDebt = null;
+  if (state.pendingTax?.playerId === debtorId) state.pendingTax = null;
+  if (state.tradeOffer && (state.tradeOffer.fromId === debtorId || state.tradeOffer.toId === debtorId)) {
+    state.tradeOffer = null;
+  }
 
   if (creditorId) {
     const creditor = getPlayerById(state, creditorId);
@@ -848,9 +854,20 @@ function completeBankruptcy(
     }
     debtor.jailFreeCards = 0;
     if (checkWinner(state)) return;
-    if (getCurrentPlayer(state).id === debtorId) advanceTurnPointer(state);
-    else state.phase = state.extraTurnPending ? 'ROLL' : 'END_TURN';
+    if (isDebtorTurn) advanceTurnPointer(state);
   } else {
+    if (activeDebt?.payEachAmount && remainingCash > 0) {
+      const recipients = getActivePlayers(state).filter((p) => p.id !== debtorId);
+      if (recipients.length > 0) {
+        const share = Math.floor(remainingCash / recipients.length);
+        let rem = remainingCash - share * recipients.length;
+        for (const r of recipients) {
+          const bonus = rem > 0 ? 1 : 0;
+          if (rem > 0) rem -= 1;
+          r.cash += share + bonus;
+        }
+      }
+    }
     const toAuction: number[] = [];
     for (const space of activeSpaces) {
       const prop = state.properties[space.index];
@@ -873,13 +890,11 @@ function completeBankruptcy(
     );
     if (checkWinner(state)) return;
 
-    if (!opts?.skipAuction && toAuction.length > 0 && state.settings.auctionsEnabled) {
+    if (!opts?.skipAuction && toAuction.length > 0 && state.settings.auctionsEnabled && isDebtorTurn) {
       const [first, ...rest] = toAuction;
       startAuction(state, first, 'BANKRUPTCY', rest);
-    } else if (getCurrentPlayer(state).id === debtorId) {
+    } else if (isDebtorTurn) {
       advanceTurnPointer(state);
-    } else if (state.phase !== 'GAME_OVER') {
-      state.phase = state.extraTurnPending ? 'ROLL' : 'END_TURN';
     }
   }
 }
@@ -1046,7 +1061,11 @@ export function applyGameAction(
       actor.jailFreeCards -= 1;
       actor.inJail = false;
       actor.jailTurns = 0;
-      state.chanceDeck.push('c8');
+      if (!state.chanceDeck.includes('c5')) {
+        state.chanceDeck.push('c5');
+      } else if (!state.chestDeck.includes('k5')) {
+        state.chestDeck.push('k5');
+      }
       addLog(state, `${actor.name} used a Get Out of Jail Free card.`, actor.id, 'gain');
       return { ok: true, state, sound: 'card' };
     }
@@ -1057,7 +1076,7 @@ export function applyGameAction(
       }
       const tax = state.pendingTax;
       const amount = action.choice === 'PERCENT' ? tax.percentAmount : tax.flatAmount;
-      const label = action.choice === 'PERCENT' ? 'Income Tax (10%)' : 'Income Tax ($200)';
+      const label = action.choice === 'PERCENT' ? 'Earnings Tax (10%)' : `Earnings Tax ($${tax.flatAmount})`;
       state.pendingTax = null;
       state.phase = 'END_TURN';
       if (chargePlayer(state, actor.id, null, amount, label, true)) {
@@ -1338,15 +1357,31 @@ export function applyGameAction(
     case 'SETTLE_DEBT': {
       const d = state.pendingDebt;
       if (!d || d.debtorId !== actor.id) return { ok: false, error: 'No debt to settle.', state: prevState };
-      if (actor.cash < d.amount) return { ok: false, error: `Need $${d.amount - actor.cash} more cash.`, state: prevState };
-      actor.cash -= d.amount;
-      if (d.creditorId) {
-        const cred = getPlayerById(state, d.creditorId);
-        if (cred && !cred.bankrupt) cred.cash += d.amount;
-        addLog(state, `${actor.name} paid $${d.amount} debt to ${cred?.name ?? 'player'}.`, actor.id, 'pay');
+      if (d.payEachAmount && d.payEachAmount > 0) {
+        const recipients = getActivePlayers(state).filter((p) => p.id !== actor.id);
+        const owed = recipients.length * d.payEachAmount;
+        if (actor.cash < owed) {
+          return { ok: false, error: `Need $${owed - actor.cash} more cash.`, state: prevState };
+        }
+        actor.cash -= owed;
+        for (const r of recipients) r.cash += d.payEachAmount;
+        addLog(
+          state,
+          `${actor.name} paid $${d.payEachAmount} to each player ($${owed}).`,
+          actor.id,
+          'pay'
+        );
       } else {
-        addBankFineToPot(state, d.amount, true);
-        addLog(state, `${actor.name} paid $${d.amount} debt to the Bank.`, actor.id, 'pay');
+        if (actor.cash < d.amount) return { ok: false, error: `Need $${d.amount - actor.cash} more cash.`, state: prevState };
+        actor.cash -= d.amount;
+        if (d.creditorId) {
+          const cred = getPlayerById(state, d.creditorId);
+          if (cred && !cred.bankrupt) cred.cash += d.amount;
+          addLog(state, `${actor.name} paid $${d.amount} debt to ${cred?.name ?? 'player'}.`, actor.id, 'pay');
+        } else {
+          addBankFineToPot(state, d.amount, true);
+          addLog(state, `${actor.name} paid $${d.amount} debt to the Bank.`, actor.id, 'pay');
+        }
       }
       state.pendingDebt = null;
       state.phase = state.extraTurnPending ? 'ROLL' : 'END_TURN';

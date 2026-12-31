@@ -253,9 +253,10 @@ export const TokenIcon: React.FC<{
  * Glowing mini board preview icon matching image_2f3abaf5.png:
  * Mr. Worldwide (Globe), Death Valley (Skull), Lucky Wheel (Clover), World Wonders (Temple)
  */
-export const BoardMapMiniIcon: React.FC<{ mapId: BoardMapId; size?: number }> = ({
+export const BoardMapMiniIcon: React.FC<{ mapId: BoardMapId; size?: number; className?: string }> = ({
   mapId,
   size = 86,
+  className = '',
 }) => {
   const isWonders = mapId === 'WORLD_WONDERS';
   const ringColors =
@@ -271,7 +272,7 @@ export const BoardMapMiniIcon: React.FC<{ mapId: BoardMapId; size?: number }> = 
 
   return (
     <div
-      className="relative flex items-center justify-center rounded-xl border border-[#3d2f5e] bg-[#140e21]"
+      className={`relative flex items-center justify-center rounded-xl border border-[#3d2f5e] bg-[#140e21] ${className}`}
       style={{ width: size, height: size }}
     >
       {/* Colored mini board border frame */}

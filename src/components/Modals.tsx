@@ -404,12 +404,12 @@ export const AppearancePickerModal: React.FC<{
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0b0614]/80 p-4 backdrop-blur-md">
+    <div className="scroll-thin fixed inset-0 z-50 flex flex-col items-center overflow-y-auto bg-[#0b0614]/80 p-3 backdrop-blur-md sm:p-4">
       {onClose && (
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#3e305f] bg-[#1f1633] text-[#d1c9e6] hover:text-white"
+          className="fixed top-3 right-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#3e305f] bg-[#1f1633] text-[#d1c9e6] hover:text-white sm:top-4 sm:right-4"
           aria-label="Close appearance picker"
         >
           <X size={18} />
@@ -417,12 +417,12 @@ export const AppearancePickerModal: React.FC<{
       )}
 
       {tab === 'COLORS' ? (
-        <>
-          <h2 className="text-center text-lg font-semibold tracking-wide text-[#f5f2ff]">
+        <div className="my-auto flex w-full max-w-[460px] flex-col items-center py-2">
+          <h2 className="text-center text-base font-semibold tracking-wide text-[#f5f2ff] sm:text-lg [@media(max-height:520px)]:text-sm">
             Select your player appearance:
           </h2>
 
-          <div className="mt-7 grid grid-cols-4 gap-x-5 gap-y-6 sm:gap-x-8 sm:gap-y-7">
+          <div className="mt-5 grid grid-cols-4 gap-x-3.5 gap-y-4 sm:mt-7 sm:gap-x-8 sm:gap-y-7 [@media(max-height:520px)]:mt-3 [@media(max-height:520px)]:gap-x-6 [@media(max-height:520px)]:gap-y-2.5">
             {PLAYER_COLORS.map((hex) => {
               const colorName = PLAYER_COLOR_NAMES[hex];
               const isSelected =
@@ -437,24 +437,25 @@ export const AppearancePickerModal: React.FC<{
                   disabled={isTaken}
                   onClick={() => onSelect(hex, 'classic')}
                   aria-label={`Select color ${colorName}`}
-                  className={`group relative flex flex-col items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-white ${
+                  className={`group relative flex flex-col items-center gap-1.5 rounded-xl focus-visible:outline-2 focus-visible:outline-white sm:gap-2.5 [@media(max-height:520px)]:gap-1 ${
                     isTaken ? 'cursor-not-allowed opacity-30' : ''
                   }`}
                 >
                   <span
-                    className={`flex h-[60px] w-[60px] items-center justify-center rounded-full transition-transform duration-150 sm:h-[68px] sm:w-[68px] ${
-                      isSelected ? 'z-10 scale-110' : !isTaken ? 'group-hover:scale-110' : ''
+                    className={`flex h-[54px] w-[54px] items-center justify-center rounded-full transition-transform duration-150 sm:h-[68px] sm:w-[68px] [@media(max-height:520px)]:h-[48px] [@media(max-height:520px)]:w-[48px] ${
+                      isSelected ? 'z-10 scale-105 sm:scale-110' : !isTaken ? 'group-hover:scale-110' : ''
                     }`}
                   >
                     <EyeToken
                       color={hex}
-                      size={isSelected ? 64 : 52}
+                      size={isSelected ? 54 : 44}
                       showEyes={isSelected}
                       glow={isSelected}
+                      className="sm:h-[64px] sm:w-[64px] [@media(max-height:520px)]:h-[42px] [@media(max-height:520px)]:w-[42px]"
                     />
                   </span>
                   <span
-                    className={`text-xs tracking-wide transition-colors sm:text-[13px] ${
+                    className={`text-[11px] tracking-wide transition-colors sm:text-[13px] ${
                       isSelected
                         ? 'font-bold text-white'
                         : 'font-semibold text-[#c9c0df] group-hover:text-white'
@@ -467,28 +468,30 @@ export const AppearancePickerModal: React.FC<{
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="btn-violet mt-9 inline-flex min-h-[44px] items-center gap-2 rounded-lg px-7 text-sm font-bold"
-          >
-            {ctaLabel}
-            <ArrowRight size={16} strokeWidth={2.5} />
-          </button>
+          <div className="mt-7 flex flex-col items-center gap-4 sm:mt-9 sm:gap-5 [@media(max-height:520px)]:mt-4 [@media(max-height:520px)]:flex-row [@media(max-height:520px)]:gap-3">
+            <button
+              type="button"
+              onClick={onConfirm}
+              className="btn-violet inline-flex min-h-[44px] items-center gap-2 rounded-lg px-7 text-sm font-bold [@media(max-height:520px)]:min-h-[38px] [@media(max-height:520px)]:px-5"
+            >
+              {ctaLabel}
+              <ArrowRight size={16} strokeWidth={2.5} />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setTab('SKINS')}
-            className="mt-6 inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[#4b3e6b] bg-[#1e1630]/80 px-4 text-xs font-semibold text-[#ded8f0] transition hover:border-[#7c5cff] hover:text-white"
-          >
-            <ShoppingCart size={14} />
-            Get more appearances
-          </button>
-        </>
+            <button
+              type="button"
+              onClick={() => setTab('SKINS')}
+              className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[#4b3e6b] bg-[#1e1630]/80 px-4 text-xs font-semibold text-[#ded8f0] transition hover:border-[#7c5cff] hover:text-white"
+            >
+              <ShoppingCart size={14} />
+              Get more appearances
+            </button>
+          </div>
+        </div>
       ) : (
-        <div className="scroll-thin flex max-h-[90dvh] w-full max-w-[540px] flex-col items-center overflow-y-auto px-2 py-2">
-          <div className="mb-4 flex w-full items-center justify-between">
-            <h2 className="text-lg font-bold tracking-tight text-white">Player appearance</h2>
+        <div className="scroll-thin flex max-h-[90dvh] w-full max-w-[540px] flex-col items-center overflow-y-auto px-2 py-2 [@media(max-height:520px)]:max-h-[94dvh] [@media(max-height:520px)]:py-1">
+          <div className="mb-4 flex w-full items-center justify-between [@media(max-height:520px)]:mb-2">
+            <h2 className="text-lg font-bold tracking-tight text-white [@media(max-height:520px)]:text-base">Player appearance</h2>
             <button
               type="button"
               onClick={() => setTab('COLORS')}
@@ -498,7 +501,7 @@ export const AppearancePickerModal: React.FC<{
             </button>
           </div>
 
-          <div className="grid w-full grid-cols-3 gap-3 sm:grid-cols-4">
+          <div className="grid w-full grid-cols-3 gap-3 sm:grid-cols-4 [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:gap-2">
             {PLAYER_SKINS.map((sk) => {
               const active = selectedSkin === sk.id;
               return (
@@ -506,14 +509,14 @@ export const AppearancePickerModal: React.FC<{
                   key={sk.id}
                   type="button"
                   onClick={() => onSelect(sk.color, sk.id)}
-                  className={`flex flex-col items-center justify-center rounded-xl border px-3 py-4 transition ${
+                  className={`flex flex-col items-center justify-center rounded-xl border px-3 py-4 transition [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-2 ${
                     active
                       ? 'border-[#8e75ff] bg-[#2f234d] shadow-[0_0_20px_rgba(107,78,255,0.35)]'
                       : 'border-[#33264d] bg-[#221936] hover:border-[#6b4eff]/70 hover:bg-[#291e42]'
                   }`}
                 >
-                  <EyeToken color={sk.color} skin={sk.id} size={58} glow={active} />
-                  <span className="mt-2.5 text-xs font-bold text-white">{sk.label}</span>
+                  <EyeToken color={sk.color} skin={sk.id} size={58} glow={active} className="[@media(max-height:520px)]:h-[40px] [@media(max-height:520px)]:w-[40px]" />
+                  <span className="mt-2.5 text-xs font-bold text-white [@media(max-height:520px)]:mt-1.5 [@media(max-height:520px)]:text-[11px]">{sk.label}</span>
                 </button>
               );
             })}
@@ -522,7 +525,7 @@ export const AppearancePickerModal: React.FC<{
           <button
             type="button"
             onClick={onConfirm}
-            className="btn-violet mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-lg px-7 text-sm font-bold"
+            className="btn-violet mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-lg px-7 text-sm font-bold [@media(max-height:520px)]:mt-3 [@media(max-height:520px)]:min-h-[38px]"
           >
             {ctaLabel}
             <ArrowRight size={16} strokeWidth={2.5} />
@@ -589,7 +592,7 @@ export const TradeModal: React.FC<{
   if (!partner) {
     return (
       <div className="game-modal-overlay z-50 flex items-center justify-center bg-[#090512]/58 p-3 backdrop-blur-[1.5px]">
-        <div className="animate-modal-pop relative w-full max-w-[330px] rounded-2xl border border-[#34274f] bg-[#1d152e]/95 px-5 py-6 text-[#f5f2ff] shadow-2xl">
+        <div className="animate-modal-pop scroll-thin relative max-h-[90dvh] w-full max-w-[330px] overflow-y-auto rounded-2xl border border-[#34274f] bg-[#1d152e]/95 px-4 py-5 text-[#f5f2ff] shadow-2xl sm:px-5 sm:py-6">
           <button
             type="button"
             onClick={onClose}
@@ -1255,8 +1258,8 @@ export const AuctionModal: React.FC<{
   };
 
   return (
-    <div className="scroll-thin game-modal-overlay z-50 flex items-center justify-center overflow-y-auto bg-[#090512]/62 p-3 backdrop-blur-[2px]">
-      <div className="animate-modal-pop my-auto w-full max-w-[540px] rounded-2xl border border-[#34274f] bg-[#140d21]/95 px-5 py-5 text-[#f5f2ff] shadow-[0_24px_80px_rgba(0,0,0,0.75)] sm:px-7 sm:py-6">
+    <div className="scroll-thin game-modal-overlay z-50 flex items-center justify-center overflow-y-auto bg-[#090512]/62 p-2.5 backdrop-blur-[2px] sm:p-3">
+      <div className="animate-modal-pop my-auto w-full max-w-[540px] rounded-2xl border border-[#34274f] bg-[#140d21]/95 px-3.5 py-4 text-[#f5f2ff] shadow-[0_24px_80px_rgba(0,0,0,0.75)] sm:px-7 sm:py-6">
         <div className="text-center text-xs font-medium text-[#9e93bd]">Auction</div>
 
         {/* Big Property Header */}
@@ -1524,18 +1527,18 @@ export const TimeOutModal: React.FC<{
   onBackHome: () => void;
 }> = ({ onKeepWatching, onBackHome }) => (
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a0612]/78 p-4 backdrop-blur-xs">
-    <div className="animate-modal-pop w-full max-w-[440px] rounded-2xl border border-[#34274f] bg-[#201833] px-6 py-8 text-center text-[#f5f2ff] shadow-2xl">
+    <div className="animate-modal-pop w-full max-w-[440px] rounded-2xl border border-[#34274f] bg-[#201833] px-5 py-6 text-center text-[#f5f2ff] shadow-2xl sm:px-6 sm:py-8">
       <div className="mx-auto flex h-12 w-12 items-center justify-center text-[#f59e0b]">
         <Timer size={46} strokeWidth={2.2} />
       </div>
-      <h2 className="mt-3 text-2xl font-bold tracking-tight text-white">Your time ran out</h2>
+      <h2 className="mt-3 text-xl font-bold tracking-tight text-white sm:text-2xl">Your time ran out</h2>
       <p className="mx-auto mt-3 max-w-[340px] text-sm leading-relaxed text-[#cfc6e8]">
         You were removed to keep the game moving. You can head back or stay and watch how it ends.
       </p>
       <p className="mt-3 text-xs font-medium text-[#8b80a8]">
         Taking too long forfeits your seat to keep turns fair.
       </p>
-      <div className="mt-6 flex items-center justify-center gap-3">
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
         <button
           type="button"
           onClick={onKeepWatching}
@@ -1604,13 +1607,13 @@ export const IncomingTradeBanner: React.FC<{
   };
 
   return (
-    <div className="game-modal-overlay z-40 flex items-center justify-center bg-[#090512]/72 p-3 backdrop-blur-[2px]">
-      <div className="animate-modal-pop relative w-full max-w-[470px] rounded-2xl border border-[#362854] bg-[#191227] px-6 py-5 text-[#f5f2ff] shadow-[0_24px_64px_rgba(0,0,0,0.78)]">
+    <div className="game-modal-overlay z-40 flex items-center justify-center bg-[#090512]/72 p-2.5 backdrop-blur-[2px] sm:p-3">
+      <div className="animate-modal-pop scroll-thin relative max-h-[90dvh] w-full max-w-[470px] overflow-y-auto rounded-2xl border border-[#362854] bg-[#191227] px-3.5 py-4 text-[#f5f2ff] shadow-[0_24px_64px_rgba(0,0,0,0.78)] sm:px-6 sm:py-5">
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-3.5 right-3.5 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#3d2f5e] bg-[#241b38] text-[#c5bde0] hover:bg-[#2f234a] hover:text-white"
+            className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#3d2f5e] bg-[#241b38] text-[#c5bde0] hover:bg-[#2f234a] hover:text-white sm:top-3.5 sm:right-3.5"
             aria-label="Close trade view"
           >
             <X size={15} />
@@ -1620,7 +1623,7 @@ export const IncomingTradeBanner: React.FC<{
         <h3 className="text-center text-[15px] font-semibold text-[#c9c1e0]">View trade</h3>
 
         {/* Two-column trade breakdown */}
-        <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-stretch gap-4">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_18px_minmax(0,1fr)] items-stretch gap-2 sm:mt-5 sm:gap-4">
           {/* Sender side */}
           <div className="flex min-w-0 flex-col items-center">
             <div className="font-f4t flex items-center gap-1.5 text-[13px] font-extrabold text-white">
@@ -1848,8 +1851,8 @@ export const IncomingTradeBanner: React.FC<{
 
 /* Visual How to Play Guide matching image_2de8a114.png (branded Monopoly) */
 export const RulesModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a0612]/80 p-3 backdrop-blur-xs">
-    <div className="scroll-thin relative max-h-[90dvh] w-full max-w-[660px] overflow-y-auto rounded-2xl border border-[#3e315c] bg-[#1a1328] p-5 text-[#f5f2ff] shadow-2xl sm:p-7">
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a0612]/80 p-2.5 backdrop-blur-xs sm:p-3">
+    <div className="scroll-thin relative max-h-[90dvh] w-full max-w-[660px] overflow-y-auto rounded-2xl border border-[#3e315c] bg-[#1a1328] p-4 text-[#f5f2ff] shadow-2xl sm:p-7">
       <button
         type="button"
         onClick={onClose}
@@ -1859,7 +1862,7 @@ export const RulesModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
         <X size={16} />
       </button>
 
-      <p className="max-w-[520px] text-sm leading-relaxed text-[#e5dff7]">
+      <p className="max-w-[520px] pr-8 text-sm leading-relaxed text-[#e5dff7]">
         <strong>Monopoly Game</strong> is a free online multiplayer board game. Play in your browser with
         friends or bots. No sign up or download is required!
       </p>
@@ -1871,7 +1874,7 @@ export const RulesModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
           <div className="flex items-start gap-3">
             <Banknote size={22} className="mt-0.5 shrink-0 text-[#4ade80]" />
             <div className="text-sm font-bold text-white">
-              All players start with $1500 (or $5000 on World Wonders).
+              All players start with $2000 (or $5000 on World Wonders).
             </div>
           </div>
 
@@ -2004,10 +2007,10 @@ export const GameStatisticsCard: React.FC<{
   const maxTurns = Math.max(1, ...ranked.map((p) => p.turnsSurvived ?? game.turnNumber));
 
   return (
-    <div className="w-full rounded-2xl border border-[#2f2449] bg-[#1c142d] px-5 py-4 text-left shadow-xl">
+    <div className="w-full rounded-2xl border border-[#2f2449] bg-[#1c142d] px-3.5 py-4 text-left shadow-xl sm:px-5">
       <div className="text-center text-sm font-semibold text-[#b8add4]">Game statistics</div>
       <div className="mt-3 text-xs font-semibold text-[#9e93bd]">Leaderboard</div>
-      <div className="mt-1.5 grid grid-cols-[20px_1fr_1.4fr] items-center gap-3 text-[11px] font-medium text-[#7e729e]">
+      <div className="mt-1.5 grid grid-cols-[18px_minmax(0,1.25fr)_minmax(0,1fr)] items-center gap-2 text-[11px] font-medium text-[#7e729e] sm:grid-cols-[20px_1fr_1.4fr] sm:gap-3">
         <span>#</span>
         <span>Player</span>
         <span>Turns survived</span>
@@ -2018,7 +2021,7 @@ export const GameStatisticsCard: React.FC<{
           const turns = p.turnsSurvived ?? game.turnNumber;
           const barPct = isWinner ? 100 : Math.max(18, Math.round((turns / maxTurns) * 100));
           return (
-            <div key={p.id} className="grid grid-cols-[20px_1fr_1.4fr] items-center gap-3">
+            <div key={p.id} className="grid grid-cols-[18px_minmax(0,1.25fr)_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[20px_1fr_1.4fr] sm:gap-3">
               <span className="tabular-nums text-sm font-semibold text-[#b8add4]">{idx + 1}</span>
               <div className="flex min-w-0 items-center gap-1.5">
                 <F4TAvatar

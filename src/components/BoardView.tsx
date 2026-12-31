@@ -190,7 +190,8 @@ export const TurnActionControls: React.FC<{
   isSpectator: boolean;
   onAction: (action: GameAction) => void;
   sheetMode?: boolean;
-}> = ({ game, myId, inFree4Talk, isSpectator, onAction, sheetMode = false }) => {
+  compact?: boolean;
+}> = ({ game, myId, inFree4Talk, isSpectator, onAction, sheetMode = false, compact = false }) => {
   const current = getCurrentPlayer(game);
   const isMyTurn = !isSpectator && current.id === myId && !current.bankrupt;
   const boardSpaces = getBoardSpaces(game.settings.boardMap);
@@ -215,24 +216,30 @@ export const TurnActionControls: React.FC<{
       >
         <div className="text-xs font-extrabold text-[#f5f2ff]">Earnings Tax</div>
         {isMyTax ? (
-          <div className="grid w-full grid-cols-2 gap-2">
+          <div className={`grid w-full gap-1.5 ${compact ? 'grid-cols-1' : 'grid-cols-2 gap-2'}`}>
             <button
               type="button"
               onClick={() => onAction({ type: 'PAY_TAX_CHOICE', choice: 'FLAT' })}
-              className="btn-violet tabular-nums min-h-[40px] rounded-lg px-2 text-xs font-extrabold"
+              className={`btn-violet tabular-nums rounded-lg px-2 text-xs font-extrabold ${
+                compact ? 'min-h-[34px]' : 'min-h-[40px]'
+              }`}
             >
               Pay ${pendingTax.flatAmount}
             </button>
             <button
               type="button"
               onClick={() => onAction({ type: 'PAY_TAX_CHOICE', choice: 'PERCENT' })}
-              className="tabular-nums min-h-[40px] rounded-lg border border-[#4c3b75] bg-[#2a1f44] px-2 text-xs font-extrabold text-[#f5f2ff] hover:bg-[#36285a]"
+              className={`tabular-nums rounded-lg border border-[#4c3b75] bg-[#2a1f44] px-2 text-xs font-extrabold text-[#f5f2ff] hover:bg-[#36285a] ${
+                compact ? 'min-h-[34px]' : 'min-h-[40px]'
+              }`}
             >
               10% (${pendingTax.percentAmount})
             </button>
           </div>
         ) : (
-          <div className="text-xs text-[#9489b3]">Choosing tax payment…</div>
+          <div className={`${compact ? 'text-[11px] leading-tight' : 'text-xs'} text-[#9489b3]`}>
+            Choosing tax…
+          </div>
         )}
       </div>
     );
@@ -247,38 +254,42 @@ export const TurnActionControls: React.FC<{
             : 'rounded-xl border border-[#ef4444]/55 bg-[#231426]/95 p-3 shadow-xl'
         }`}
       >
-        <div className="font-f4t inline-flex items-center gap-1.5 text-xs font-bold">
-          <ShieldAlert size={14} className="text-[#f87171]" />
+        <div className="font-f4t inline-flex flex-wrap items-center justify-center gap-1 text-xs font-bold">
+          <ShieldAlert size={compact ? 12 : 14} className="shrink-0 text-[#f87171]" />
           <F4TName
             userId={debtPlayer.id}
             isBot={debtPlayer.isBot}
             fallbackName={debtPlayer.name}
             inFree4Talk={inFree4Talk}
-            width={82}
+            width={compact ? 64 : 82}
             height={16}
-            fontSize={12}
+            fontSize={compact ? 11 : 12}
             fontWeight={700}
             color="#fee2e2"
             textAlign="right"
           />
-          <span className="tabular-nums inline-flex h-[16px] shrink-0 items-center leading-[16px] text-[#f87171]">
+          <span className={`tabular-nums inline-flex h-[16px] shrink-0 items-center leading-[16px] text-[#f87171] ${compact ? 'text-[11px]' : ''}`}>
             owes ${pendingDebt.amount}
           </span>
         </div>
         {isMyDebt && (
-          <div className="flex w-full gap-2">
+          <div className={`flex w-full gap-1.5 ${compact ? 'flex-col' : 'gap-2'}`}>
             <button
               type="button"
               disabled={debtPlayer.cash < pendingDebt.amount}
               onClick={() => onAction({ type: 'SETTLE_DEBT' })}
-              className="btn-violet min-h-[40px] flex-1 rounded-lg text-xs font-extrabold disabled:opacity-35"
+              className={`btn-violet flex-1 rounded-lg text-xs font-extrabold disabled:opacity-35 ${
+                compact ? 'min-h-[34px] px-2' : 'min-h-[40px]'
+              }`}
             >
               Pay ${pendingDebt.amount}
             </button>
             <button
               type="button"
               onClick={() => onAction({ type: 'DECLARE_BANKRUPTCY' })}
-              className="btn-coral min-h-[40px] flex-1 rounded-lg text-xs font-extrabold"
+              className={`btn-coral flex-1 rounded-lg text-xs font-extrabold ${
+                compact ? 'min-h-[34px] px-2' : 'min-h-[40px]'
+              }`}
             >
               Bankrupt
             </button>
@@ -290,64 +301,92 @@ export const TurnActionControls: React.FC<{
 
   if (game.phase === 'DECIDE_BUY' && activeSpace?.price) {
     return isMyTurn ? (
-      <div className={`flex items-center justify-center gap-2 ${sheetMode ? 'w-full' : 'flex-wrap gap-2.5'}`}>
+      <div
+        className={`flex items-center justify-center ${
+          compact
+            ? 'w-full flex-col gap-1.5'
+            : sheetMode
+              ? 'w-full gap-2'
+              : 'flex-wrap gap-2.5'
+        }`}
+      >
         <button
           type="button"
           onClick={() => onAction({ type: 'DECLINE_PROPERTY' })}
-          className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[#564280] bg-[#362854] px-4 text-sm font-bold text-[#f0ebff] shadow-[0_4px_12px_rgba(0,0,0,0.28)] transition hover:bg-[#44336a] active:translate-y-px ${
-            sheetMode ? 'flex-1' : 'px-5'
+          className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#564280] bg-[#362854] font-bold text-[#f0ebff] shadow-[0_4px_12px_rgba(0,0,0,0.28)] transition hover:bg-[#44336a] active:translate-y-px ${
+            compact
+              ? 'min-h-[34px] w-full px-2.5 text-[11.5px] whitespace-nowrap'
+              : sheetMode
+                ? 'min-h-[42px] flex-1 gap-2 px-4 text-sm'
+                : 'min-h-[42px] gap-2 px-5 text-sm'
           }`}
         >
-          {game.settings.auctionsEnabled && <Gavel size={16} strokeWidth={2.2} />}
+          {game.settings.auctionsEnabled && <Gavel size={compact ? 13 : 16} strokeWidth={2.2} />}
           {game.settings.auctionsEnabled ? 'Auction' : 'Skip'}
         </button>
         <button
           type="button"
           disabled={!canAffordBuy}
           onClick={() => onAction({ type: 'BUY_PROPERTY' })}
-          className={`btn-violet tabular-nums inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold disabled:opacity-40 ${
-            sheetMode ? 'flex-[1.3]' : 'px-5'
+          className={`btn-violet tabular-nums inline-flex items-center justify-center gap-1.5 rounded-lg font-bold disabled:opacity-40 ${
+            compact
+              ? 'min-h-[34px] w-full px-2.5 text-[11.5px] whitespace-nowrap'
+              : sheetMode
+                ? 'min-h-[42px] flex-[1.3] gap-2 px-4 text-sm'
+                : 'min-h-[42px] gap-2 px-5 text-sm'
           }`}
         >
-          <ShoppingCart size={16} strokeWidth={2.2} />
-          Buy for ${activeSpace.price}
+          <ShoppingCart size={compact ? 13 : 16} strokeWidth={2.2} />
+          {compact ? `Buy $${activeSpace.price}` : `Buy for $${activeSpace.price}`}
         </button>
       </div>
     ) : (
-      <div className="truncate text-center text-xs font-semibold text-[#b8add4]">
-        Deciding whether to buy {activeSpace.name}…
+      <div
+        className={`text-center font-semibold text-[#b8add4] ${
+          compact ? 'line-clamp-2 text-[10.5px] leading-tight' : 'truncate text-xs'
+        }`}
+      >
+        {compact ? `Buying ${activeSpace.name}?` : `Deciding whether to buy ${activeSpace.name}…`}
       </div>
     );
   }
 
   if (game.phase === 'ROLL' && isMyTurn) {
     return (
-      <div className={`flex flex-col items-center gap-2 ${sheetMode ? 'w-full' : ''}`}>
+      <div className={`flex flex-col items-center gap-1.5 ${sheetMode ? 'w-full' : 'gap-2'}`}>
         <div className={`flex items-center justify-center gap-2 ${sheetMode ? 'w-full' : ''}`}>
           <button
             type="button"
             onClick={() => onAction({ type: 'ROLL_DICE' })}
             className={`${
               game.extraTurnPending && !current.inJail
-                ? 'inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[#72bdff]/60 bg-[#2596ff] px-6 text-sm font-bold text-white shadow-[0_6px_18px_rgba(37,150,255,0.4)] transition hover:brightness-110 active:translate-y-px'
-                : 'btn-violet inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-6 text-sm font-bold'
-            } ${sheetMode ? 'w-full max-w-[340px]' : ''}`}
+                ? 'inline-flex items-center justify-center rounded-lg border border-[#72bdff]/60 bg-[#2596ff] font-bold text-white shadow-[0_6px_18px_rgba(37,150,255,0.4)] transition hover:brightness-110 active:translate-y-px'
+                : 'btn-violet inline-flex items-center justify-center rounded-lg font-bold'
+            } ${
+              compact
+                ? 'min-h-[38px] w-full gap-1.5 px-2.5 text-[11.5px] whitespace-nowrap'
+                : sheetMode
+                  ? 'min-h-[42px] w-full max-w-[340px] gap-2 px-6 text-sm'
+                  : 'min-h-[42px] gap-2 px-6 text-sm'
+            }`}
           >
-            <Dices size={17} strokeWidth={2.2} />
+            <Dices size={compact ? 14 : 17} strokeWidth={2.2} className="shrink-0" />
             {current.inJail
-              ? `Roll doubles (${current.jailTurns}/3)`
+              ? compact
+                ? `Doubles (${current.jailTurns}/3)`
+                : `Roll doubles (${current.jailTurns}/3)`
               : game.extraTurnPending
                 ? 'Roll again'
                 : 'Roll the dice'}
           </button>
         </div>
         {current.inJail && (
-          <div className="flex flex-wrap justify-center gap-2">
+          <div className={`flex flex-wrap justify-center gap-1.5 ${compact ? 'w-full flex-col' : 'gap-2'}`}>
             <button
               type="button"
               disabled={current.cash < 50}
               onClick={() => onAction({ type: 'PAY_JAIL_FINE' })}
-              className="rounded-md border border-[#46366c] bg-[#251b3b] px-3 py-1.5 text-[11px] font-bold text-[#e6e0ff] disabled:opacity-40"
+              className="rounded-md border border-[#46366c] bg-[#251b3b] px-2.5 py-1.5 text-[11px] font-bold text-[#e6e0ff] disabled:opacity-40"
             >
               Pay $50
             </button>
@@ -355,7 +394,7 @@ export const TurnActionControls: React.FC<{
               <button
                 type="button"
                 onClick={() => onAction({ type: 'USE_JAIL_CARD' })}
-                className="rounded-md border border-[#7c5cff]/60 bg-[#6b4eff]/20 px-3 py-1.5 text-[11px] font-bold text-[#d8ceff]"
+                className="rounded-md border border-[#7c5cff]/60 bg-[#6b4eff]/20 px-2.5 py-1.5 text-[11px] font-bold text-[#d8ceff]"
               >
                 Use Jail Card ({current.jailFreeCards})
               </button>
@@ -371,11 +410,15 @@ export const TurnActionControls: React.FC<{
       <button
         type="button"
         onClick={() => onAction({ type: 'END_TURN' })}
-        className={`btn-violet inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-6 text-sm font-bold ${
-          sheetMode ? 'w-full max-w-[340px]' : ''
+        className={`btn-violet inline-flex items-center justify-center rounded-lg font-bold ${
+          compact
+            ? 'min-h-[38px] w-full gap-1.5 px-2.5 text-xs whitespace-nowrap'
+            : sheetMode
+              ? 'min-h-[42px] w-full max-w-[340px] gap-2 px-6 text-sm'
+              : 'min-h-[42px] gap-2 px-6 text-sm'
         }`}
       >
-        <Check size={17} strokeWidth={2.6} />
+        <Check size={compact ? 14 : 17} strokeWidth={2.6} className="shrink-0" />
         End turn
       </button>
     );
@@ -386,14 +429,18 @@ export const TurnActionControls: React.FC<{
   }
 
   return (
-    <div className="font-f4t flex items-center justify-center gap-1.5 text-[13px] font-semibold leading-[20px] text-[#e8e3f7]">
+    <div
+      className={`font-f4t flex w-full items-center justify-center font-semibold text-[#e8e3f7] ${
+        compact ? 'flex-wrap gap-x-1 gap-y-0.5 text-[11px] leading-tight' : 'gap-1.5 text-[13px] leading-[20px]'
+      }`}
+    >
       <F4TAvatar
         userId={current.id}
         isBot={current.isBot}
         color={current.color}
         skin={current.skin}
         label={current.name}
-        size={20}
+        size={compact ? 18 : 20}
         inFree4Talk={inFree4Talk}
       />
       <F4TName
@@ -401,15 +448,19 @@ export const TurnActionControls: React.FC<{
         isBot={current.isBot}
         fallbackName={current.name}
         inFree4Talk={inFree4Talk}
-        width={sheetMode ? 120 : 78}
-        height={20}
-        fontSize={13}
+        width={compact ? 64 : sheetMode ? 120 : 78}
+        height={compact ? 16 : 20}
+        fontSize={compact ? 11 : 13}
         fontWeight={700}
         color="#ffffff"
         textAlign="center"
       />
-      <span className="inline-flex h-[20px] shrink-0 items-center leading-[20px] text-[#c5bddb]">
-        is playing...
+      <span
+        className={`inline-flex shrink-0 items-center text-[#c5bddb] ${
+          compact ? 'h-[16px] leading-[16px]' : 'h-[20px] leading-[20px]'
+        }`}
+      >
+        {compact ? 'playing…' : 'is playing...'}
       </span>
     </div>
   );
@@ -675,9 +726,9 @@ export const BoardView: React.FC<BoardViewProps> = ({
   };
 
   return (
-    <div className="monopoly-frame mx-auto flex shrink-0 items-center justify-center rounded-2xl p-[3px] sm:p-[5px]">
+    <div className="monopoly-frame mx-auto flex shrink-0 items-center justify-center rounded-xl p-[2px]">
       <div
-        className="monopoly-board h-full w-full rounded-xl"
+        className="monopoly-board h-full w-full rounded-[10px]"
         style={boardGridStyle}
       >
         {boardSpaces.map((space) => {
@@ -716,7 +767,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
               : space.kind === 'TAX'
                 ? game.settings.incomeTaxChoice &&
                   (space.name.includes('Income') || space.name.includes('Earnings'))
-                  ? '%10'
+                  ? '10%'
                   : `$${space.taxAmount}`
                 : space.kind === 'TAX_REFUND'
                   ? `$${space.refundAmount ?? 50}`
@@ -904,18 +955,34 @@ export const BoardView: React.FC<BoardViewProps> = ({
                 <div className="flex h-full w-full flex-col items-center justify-center p-[0.4cqw] text-center">
                   {space.kind === 'GO' && (
                     <div className="flex flex-col items-center leading-none">
-                      <span className="text-[clamp(7px,2.2cqw,20px)] font-black tracking-wide text-[#a3e635] drop-shadow-[0_2px_10px_rgba(163,230,53,0.4)]">
+                      <span
+                        className={`font-black tracking-wide text-[#a3e635] drop-shadow-[0_2px_10px_rgba(163,230,53,0.4)] ${
+                          isCompact4x4 ? 'text-[clamp(12px,3.6cqw,32px)]' : 'text-[clamp(7px,2.2cqw,20px)]'
+                        }`}
+                      >
                         START
                       </span>
                       <div className="mt-[0.4cqw] flex items-center text-[#a3e635]">
-                        <Play className="h-[2cqw] w-[2cqw] max-h-[16px] max-w-[16px]" fill="#a3e635" strokeWidth={0} />
-                        <Play className="-ml-[0.8cqw] h-[2cqw] w-[2cqw] max-h-[16px] max-w-[16px]" fill="#a3e635" strokeWidth={0} />
+                        <Play
+                          className={isCompact4x4 ? 'h-[3.2cqw] w-[3.2cqw] max-h-[26px] max-w-[26px]' : 'h-[2cqw] w-[2cqw] max-h-[16px] max-w-[16px]'}
+                          fill="#a3e635"
+                          strokeWidth={0}
+                        />
+                        <Play
+                          className={isCompact4x4 ? '-ml-[1.2cqw] h-[3.2cqw] w-[3.2cqw] max-h-[26px] max-w-[26px]' : '-ml-[0.8cqw] h-[2cqw] w-[2cqw] max-h-[16px] max-w-[16px]'}
+                          fill="#a3e635"
+                          strokeWidth={0}
+                        />
                       </div>
                     </div>
                   )}
                   {space.kind === 'JAIL' && (
                     <div className="flex h-full w-full flex-col items-center justify-between pt-[0.5cqw] pb-[0.5cqw]">
-                      <span className="text-[clamp(4.6px,1.15cqw,10px)] font-bold leading-none text-[#c4bcde]">
+                      <span
+                        className={`font-bold leading-none text-[#c4bcde] ${
+                          isCompact4x4 ? 'text-[clamp(7.5px,1.9cqw,16px)]' : 'text-[clamp(4.6px,1.15cqw,10px)]'
+                        }`}
+                      >
                         Passing by
                       </span>
                       <div className="relative flex h-[56%] w-[76%] flex-col items-center justify-end overflow-hidden rounded-[clamp(3px,0.7cqw,6px)] bg-[#647b91] pb-[0.3cqw] shadow-inner">
@@ -924,7 +991,11 @@ export const BoardView: React.FC<BoardViewProps> = ({
                             <span key={b} className="h-full w-[clamp(1px,0.3cqw,2.5px)] bg-[#e2e8f0]/45" />
                           ))}
                         </div>
-                        <span className="relative z-30 text-[clamp(4.4px,1.08cqw,9.5px)] font-extrabold leading-none text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                        <span
+                          className={`relative z-30 font-extrabold leading-none text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] ${
+                            isCompact4x4 ? 'text-[clamp(7.5px,1.85cqw,15px)]' : 'text-[clamp(4.4px,1.08cqw,9.5px)]'
+                          }`}
+                        >
                           In Prison
                         </span>
                       </div>
@@ -932,7 +1003,12 @@ export const BoardView: React.FC<BoardViewProps> = ({
                   )}
                   {space.kind === 'FREE_PARKING' && (
                     <div className="flex flex-col items-center leading-tight">
-                      <svg viewBox="0 0 40 36" className="h-[3.8cqw] w-[4.1cqw] max-h-[34px] max-w-[36px] shrink-0 drop-shadow-[0_3px_6px_rgba(0,0,0,0.4)]">
+                      <svg
+                        viewBox="0 0 40 36"
+                        className={`shrink-0 drop-shadow-[0_3px_6px_rgba(0,0,0,0.4)] ${
+                          isCompact4x4 ? 'h-[6.2cqw] w-[6.6cqw] max-h-[54px] max-w-[58px]' : 'h-[3.8cqw] w-[4.1cqw] max-h-[34px] max-w-[36px]'
+                        }`}
+                      >
                         <ellipse cx="20" cy="30" rx="13" ry="4.5" fill="#d9a066" />
                         <ellipse cx="20" cy="29" rx="10.5" ry="2.8" fill="#ecc088" />
                         <path d="M19 29 Q17 20 14 12" stroke="#854d0e" strokeWidth="3.6" strokeLinecap="round" fill="none" />
@@ -942,18 +1018,33 @@ export const BoardView: React.FC<BoardViewProps> = ({
                         <path d="M14 12 C21 11, 25 14, 27 18 C21 15, 17 14, 14 12Z" fill="#22c55e" />
                         <path d="M14 12 C11 15, 9 19, 10 22 C12 18, 13 15, 14 12Z" fill="#15803d" />
                       </svg>
-                      <span className="mt-[0.25cqw] text-[clamp(5.2px,1.35cqw,11.5px)] font-extrabold leading-none text-[#f5f2ff]">
+                      <span
+                        className={`mt-[0.25cqw] font-extrabold leading-none text-[#f5f2ff] ${
+                          isCompact4x4 ? 'text-[clamp(8.5px,2.2cqw,18px)]' : 'text-[clamp(5.2px,1.35cqw,11.5px)]'
+                        }`}
+                      >
                         Vacation
                       </span>
-                      <span className="tabular-nums mt-[0.2cqw] text-[clamp(4.2px,1.02cqw,9.2px)] font-semibold leading-none text-[#9e94bc]">
+                      <span
+                        className={`tabular-nums mt-[0.2cqw] font-semibold leading-none text-[#9e94bc] ${
+                          isCompact4x4 ? 'text-[clamp(7.5px,1.8cqw,15px)]' : 'text-[clamp(4.2px,1.02cqw,9.2px)]'
+                        }`}
+                      >
                         ${game.freeParkingPot}
                       </span>
                     </div>
                   )}
                   {space.kind === 'GO_TO_JAIL' && (
                     <div className="flex flex-col items-center leading-tight">
-                      <Skull className="h-[3.0cqw] w-[3.0cqw] max-h-[26px] max-w-[26px] text-[#f0ebf9]" strokeWidth={2.2} />
-                      <span className="mt-[0.4cqw] text-[clamp(4.8px,1.22cqw,10.5px)] font-bold leading-none text-[#e2dcf2]">
+                      <Skull
+                        className={isCompact4x4 ? 'h-[5.2cqw] w-[5.2cqw] max-h-[44px] max-w-[44px] text-[#f0ebf9]' : 'h-[3.0cqw] w-[3.0cqw] max-h-[26px] max-w-[26px] text-[#f0ebf9]'}
+                        strokeWidth={2.2}
+                      />
+                      <span
+                        className={`mt-[0.4cqw] font-bold leading-none text-[#e2dcf2] ${
+                          isCompact4x4 ? 'text-[clamp(7.5px,1.95cqw,16px)]' : 'text-[clamp(4.8px,1.22cqw,10.5px)]'
+                        }`}
+                      >
                         Go to prison
                       </span>
                     </div>
@@ -968,22 +1059,34 @@ export const BoardView: React.FC<BoardViewProps> = ({
                   }}
                 >
                   {priceLabel && space.kind !== 'TAX' && space.kind !== 'TAX_REFUND' && (
-                    <span className="tile-price-badge tabular-nums inline-flex items-center justify-center">
+                    <span className={`tile-price-badge tabular-nums inline-flex items-center justify-center ${isCompact4x4 ? 'tile-price-badge-4x4' : ''}`}>
                       {renderPriceContent(priceLabel)}
                     </span>
                   )}
                   {!priceLabel && space.kind === 'CHANCE' && (
-                    <span className="tile-place-name pt-[0.3cqw] text-[clamp(5.4px,1.72cqw,16px)] text-[#f472b6]">
+                    <span
+                      className={`tile-place-name pt-[0.3cqw] text-[#f472b6] ${
+                        isCompact4x4 ? 'text-[clamp(9.5px,2.9cqw,24px)]' : 'text-[clamp(5.4px,1.72cqw,16px)]'
+                      }`}
+                    >
                       Surprise
                     </span>
                   )}
                   {!priceLabel && space.kind === 'CHEST' && (
-                    <span className="tile-place-name pt-[0.3cqw] text-[clamp(5.4px,1.72cqw,16px)] text-[#fbbf24]">
+                    <span
+                      className={`tile-place-name pt-[0.3cqw] text-[#fbbf24] ${
+                        isCompact4x4 ? 'text-[clamp(9.5px,2.9cqw,24px)]' : 'text-[clamp(5.4px,1.72cqw,16px)]'
+                      }`}
+                    >
                       Treasure
                     </span>
                   )}
                   {(space.kind === 'TAX' || space.kind === 'TAX_REFUND') && (
-                    <span className="tile-place-name pt-[0.3cqw] text-[clamp(5px,1.55cqw,14.5px)] leading-[0.98] text-[#f0ebf9]">
+                    <span
+                      className={`tile-place-name pt-[0.3cqw] leading-[0.98] text-[#f0ebf9] ${
+                        isCompact4x4 ? 'text-[clamp(9px,2.6cqw,22px)]' : 'text-[clamp(5px,1.55cqw,14.5px)]'
+                      }`}
+                    >
                       {space.shortName}
                     </span>
                   )}
@@ -993,13 +1096,21 @@ export const BoardView: React.FC<BoardViewProps> = ({
                       {renderSpecialIcon(space, true)}
                     </div>
                   ) : (
-                    <span className="tile-place-name my-auto max-w-full truncate px-[0.2cqw] text-[clamp(5.5px,1.88cqw,17px)] leading-[0.98] text-white sm:whitespace-normal">
+                    <span
+                      className={`tile-place-name my-auto line-clamp-2 max-w-full break-words px-[0.15cqw] leading-[0.95] text-white ${
+                        isCompact4x4 ? 'text-[clamp(10px,3.25cqw,27px)]' : 'text-[clamp(4.9px,1.72cqw,17px)]'
+                      }`}
+                    >
                       {space.shortName}
                     </span>
                   )}
 
                   {space.kind === 'TAX' || space.kind === 'TAX_REFUND' ? (
-                    <span className="tabular-nums pb-[0.3cqw] text-[clamp(4.6px,1.1cqw,11px)] font-extrabold leading-none text-white">
+                    <span
+                      className={`tabular-nums pb-[0.3cqw] font-extrabold leading-none text-white ${
+                        isCompact4x4 ? 'text-[clamp(8.5px,2.1cqw,18px)]' : 'text-[clamp(4.6px,1.1cqw,11px)]'
+                      }`}
+                    >
                       {priceLabel}
                     </span>
                   ) : !isCountryTile && space.kind !== 'CHANCE' && space.kind !== 'CHEST' ? (
@@ -1022,9 +1133,9 @@ export const BoardView: React.FC<BoardViewProps> = ({
                         {renderSpecialIcon(space, true)}
                       </div>
                       <span
-                        className={`tile-place-name pb-[0.3cqw] text-[clamp(5.4px,1.72cqw,16px)] ${
-                          space.kind === 'CHANCE' ? 'text-[#f472b6]' : 'text-[#fbbf24]'
-                        }`}
+                        className={`tile-place-name pb-[0.3cqw] ${
+                          isCompact4x4 ? 'text-[clamp(9.5px,2.9cqw,24px)]' : 'text-[clamp(5.4px,1.72cqw,16px)]'
+                        } ${space.kind === 'CHANCE' ? 'text-[#f472b6]' : 'text-[#fbbf24]'}`}
                       >
                         {space.kind === 'CHANCE' ? 'Surprise' : 'Treasure'}
                       </span>
@@ -1036,11 +1147,15 @@ export const BoardView: React.FC<BoardViewProps> = ({
                           {renderSpecialIcon(space, true)}
                         </div>
                       )}
-                      <span className="tile-place-name my-auto max-w-full truncate px-[0.2cqw] text-[clamp(5.5px,1.88cqw,17px)] leading-[0.98] text-white sm:whitespace-normal">
+                      <span
+                        className={`tile-place-name my-auto line-clamp-2 max-w-full break-words px-[0.15cqw] leading-[0.95] text-white ${
+                          isCompact4x4 ? 'text-[clamp(10px,3.25cqw,27px)]' : 'text-[clamp(4.9px,1.72cqw,17px)]'
+                        }`}
+                      >
                         {space.shortName}
                       </span>
                       {priceLabel ? (
-                        <span className="tile-price-badge tabular-nums inline-flex items-center justify-center">
+                        <span className={`tile-price-badge tabular-nums inline-flex items-center justify-center ${isCompact4x4 ? 'tile-price-badge-4x4' : ''}`}>
                           {renderPriceContent(priceLabel)}
                         </span>
                       ) : (
@@ -1061,9 +1176,9 @@ export const BoardView: React.FC<BoardViewProps> = ({
                     <div className="flex h-full w-full items-center justify-center gap-[0.3cqw]">
                       {renderSpecialIcon(space, true)}
                       <span
-                        className={`tile-label-right tile-place-name text-[clamp(5.2px,1.65cqw,15.5px)] ${
-                          space.kind === 'CHANCE' ? 'text-[#f472b6]' : 'text-[#fbbf24]'
-                        }`}
+                        className={`tile-label-right tile-place-name ${
+                          isCompact4x4 ? 'text-[clamp(9px,2.8cqw,23px)]' : 'text-[clamp(5.2px,1.65cqw,15.5px)]'
+                        } ${space.kind === 'CHANCE' ? 'text-[#f472b6]' : 'text-[#fbbf24]'}`}
                       >
                         {space.kind === 'CHANCE' ? 'Surprise' : 'Treasure'}
                       </span>
@@ -1076,12 +1191,16 @@ export const BoardView: React.FC<BoardViewProps> = ({
                         </div>
                       )}
                       <div className="flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden px-[1px]">
-                        <span className="tile-label-right tile-place-name max-h-full break-normal text-center text-[clamp(5.2px,1.76cqw,16px)] leading-[0.95] text-white">
+                        <span
+                          className={`tile-label-right tile-place-name max-h-full break-normal text-center leading-[0.95] text-white ${
+                            isCompact4x4 ? 'text-[clamp(9.5px,3cqw,25px)]' : 'text-[clamp(5.2px,1.76cqw,16px)]'
+                          }`}
+                        >
                           {space.shortName}
                         </span>
                       </div>
                       {priceLabel && (
-                        <span className="tile-label-right tile-price-badge tabular-nums inline-flex shrink-0 items-center justify-center">
+                        <span className={`tile-label-right tile-price-badge tabular-nums inline-flex shrink-0 items-center justify-center ${isCompact4x4 ? 'tile-price-badge-4x4' : ''}`}>
                           {renderPriceContent(priceLabel)}
                         </span>
                       )}
@@ -1099,9 +1218,9 @@ export const BoardView: React.FC<BoardViewProps> = ({
                   {space.kind === 'CHANCE' || space.kind === 'CHEST' ? (
                     <div className="flex h-full w-full items-center justify-center gap-[0.3cqw]">
                       <span
-                        className={`tile-label-left tile-place-name text-[clamp(5.2px,1.65cqw,15.5px)] ${
-                          space.kind === 'CHANCE' ? 'text-[#f472b6]' : 'text-[#fbbf24]'
-                        }`}
+                        className={`tile-label-left tile-place-name ${
+                          isCompact4x4 ? 'text-[clamp(9px,2.8cqw,23px)]' : 'text-[clamp(5.2px,1.65cqw,15.5px)]'
+                        } ${space.kind === 'CHANCE' ? 'text-[#f472b6]' : 'text-[#fbbf24]'}`}
                       >
                         {space.kind === 'CHANCE' ? 'Surprise' : 'Treasure'}
                       </span>
@@ -1110,12 +1229,16 @@ export const BoardView: React.FC<BoardViewProps> = ({
                   ) : (
                     <>
                       {priceLabel && (
-                        <span className="tile-label-left tile-price-badge tabular-nums inline-flex shrink-0 items-center justify-center">
+                        <span className={`tile-label-left tile-price-badge tabular-nums inline-flex shrink-0 items-center justify-center ${isCompact4x4 ? 'tile-price-badge-4x4' : ''}`}>
                           {renderPriceContent(priceLabel)}
                         </span>
                       )}
                       <div className="flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden px-[1px]">
-                        <span className="tile-label-left tile-place-name max-h-full break-normal text-center text-[clamp(5.2px,1.76cqw,16px)] leading-[0.95] text-white">
+                        <span
+                          className={`tile-label-left tile-place-name max-h-full break-normal text-center leading-[0.95] text-white ${
+                            isCompact4x4 ? 'text-[clamp(9.5px,3cqw,25px)]' : 'text-[clamp(5.2px,1.76cqw,16px)]'
+                          }`}
+                        >
                           {space.shortName}
                         </span>
                       </div>
@@ -1270,20 +1393,20 @@ export const BoardView: React.FC<BoardViewProps> = ({
         >
           {previewMode ? (
             <div className="flex flex-col items-center text-center">
-              <div className="text-[11px] font-semibold tracking-[0.2em] text-[#9e93bd] uppercase">
+              <div className="text-[10px] font-semibold tracking-[0.2em] text-[#9e93bd] uppercase sm:text-[11px]">
                 Board preview
               </div>
-              <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              <h2 className="mt-1 text-lg font-bold tracking-tight text-white sm:mt-1.5 sm:text-3xl [@media(max-height:520px)]:text-base">
                 {mapMeta.label}
               </h2>
-              <div className="mt-5">
-                <BoardMapMiniIcon mapId={game.settings.boardMap} size={102} />
+              <div className="mt-3 sm:mt-5 [@media(max-height:520px)]:mt-2">
+                <BoardMapMiniIcon mapId={game.settings.boardMap} size={84} className="max-h-[22cqh] max-w-[22cqh]" />
               </div>
               {onClosePreview && (
                 <button
                   type="button"
                   onClick={onClosePreview}
-                  className="mt-6 inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#4a3c6b] bg-[#211834] px-4 text-xs font-bold text-[#f5f2ff] transition hover:border-[#7c5cff] hover:bg-[#2d2147]"
+                  className="mt-3 inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#4a3c6b] bg-[#211834] px-3.5 text-xs font-bold text-[#f5f2ff] transition hover:border-[#7c5cff] hover:bg-[#2d2147] sm:mt-6 sm:min-h-[38px] sm:px-4 [@media(max-height:520px)]:mt-2"
                 >
                   <X size={14} />
                   Close preview

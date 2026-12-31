@@ -93,16 +93,16 @@ export const SoundStudioModal: React.FC<SoundStudioModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#2f2347] bg-[#1f1633] px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#7c5cff]/20 text-[#c4b5fd]">
+        <div className="flex items-center justify-between gap-2 border-b border-[#2f2347] bg-[#1f1633] px-3.5 py-2.5 sm:gap-3 sm:px-5 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#7c5cff]/20 text-[#c4b5fd]">
               <SlidersHorizontal size={16} />
             </span>
-            <div>
-              <h2 className="font-f4t text-[15px] font-extrabold tracking-tight text-white">
+            <div className="min-w-0">
+              <h2 className="font-f4t truncate text-[15px] font-extrabold tracking-tight text-white">
                 Sound Studio
               </h2>
-              <p className="text-[11px] text-[#a59bc2]">
+              <p className="truncate text-[10.5px] text-[#a59bc2] sm:text-[11px]">
                 Tap any option to hear &amp; select it — changes apply live
               </p>
             </div>
@@ -111,7 +111,7 @@ export const SoundStudioModal: React.FC<SoundStudioModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#3a2c58] bg-[#261b3e] text-[#c5bde0] hover:bg-[#332453] hover:text-white"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3a2c58] bg-[#261b3e] text-[#c5bde0] hover:bg-[#332453] hover:text-white"
             aria-label="Close Sound Studio"
           >
             <X size={16} />
@@ -119,8 +119,8 @@ export const SoundStudioModal: React.FC<SoundStudioModalProps> = ({
         </div>
 
         {/* Volume + Quick Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2a1f40] bg-[#1a1329] px-4 py-2.5 sm:px-5">
-          <div className="flex min-w-[200px] flex-1 items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2a1f40] bg-[#1a1329] px-3.5 py-2 sm:gap-3 sm:px-5 sm:py-2.5">
+          <div className="flex min-w-[140px] flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={onToggleMute}

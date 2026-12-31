@@ -1143,8 +1143,9 @@ export default function App() {
                   fontSize={11}
                   fontWeight={700}
                   color="#ffffff"
+                  textAlign="right"
                 />
-                <span>turn</span>
+                <span className="inline-flex h-[15px] shrink-0 items-center leading-[15px]">turn</span>
               </div>
             ) : (
               <div className="text-[11px] text-[#9489b3]">Ready</div>
@@ -1166,7 +1167,7 @@ export default function App() {
       {banner && (
         <div
           key={banner.seq}
-          className="animate-f4t-banner font-f4t pointer-events-none fixed top-[15%] left-1/2 z-[60] flex max-w-[94vw] items-center gap-1.5 rounded-xl border border-[#7c5cff]/75 bg-[#1e1633] px-4 py-2 text-[13px] font-bold leading-[18px] text-[#f5f2ff] shadow-2xl sm:top-[19%]"
+          className="animate-f4t-banner font-f4t pointer-events-none fixed top-[48px] left-1/2 z-[60] flex max-w-[94vw] items-center gap-1.5 rounded-xl border border-[#7c5cff]/75 bg-[#1e1633] px-4 py-2 text-[13px] font-bold leading-[18px] text-[#f5f2ff] shadow-2xl sm:top-[19%] [@media(max-height:520px)]:top-2.5"
         >
           {banner.actorId && (
             <F4TName
@@ -1246,8 +1247,8 @@ export default function App() {
           if (lobby.settings.privateRoom) guestTags.push('Private');
 
           return (
-            <div className="scroll-thin relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-3 sm:p-4">
-              <div className="w-full max-w-[540px] rounded-2xl border border-[#34274f] bg-[#1a1329]/95 p-4 shadow-[0_24px_70px_rgba(0,0,0,0.65)] sm:p-5">
+            <div className="scroll-thin relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto p-3 sm:p-4">
+              <div className="my-auto w-full max-w-[540px] rounded-2xl border border-[#34274f] bg-[#1a1329]/95 p-4 shadow-[0_24px_70px_rgba(0,0,0,0.65)] sm:p-5">
                 {/* Compact Lobby-Style Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2f2347] pb-3">
                   <div className="font-f4t flex min-w-0 flex-wrap items-center gap-1.5 text-[13.5px] leading-[20px]">
@@ -1433,14 +1434,14 @@ export default function App() {
         }
 
         return (
-          <div className="scroll-thin relative flex flex-1 flex-col items-center justify-center overflow-y-auto p-3 sm:p-5">
-            <div className="w-full max-w-[400px] rounded-2xl border border-[#34274f] bg-[#1a1329]/95 p-5 shadow-[0_24px_70px_rgba(0,0,0,0.65)] sm:p-6">
+          <div className="scroll-thin relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto p-3 sm:p-5 [@media(max-height:520px)]:p-2.5">
+            <div className="my-auto w-full max-w-[400px] rounded-2xl border border-[#34274f] bg-[#1a1329]/95 p-5 shadow-[0_24px_70px_rgba(0,0,0,0.65)] sm:p-6 [@media(max-height:520px)]:max-w-[700px] [@media(max-height:520px)]:p-3.5">
               {/* Brand Header */}
-              <div className="flex flex-col items-center text-center">
-                <div className="monopoly-logo-banner rounded-xl px-5 py-2 text-[22px] font-black tracking-[0.09em] text-white uppercase sm:px-6 sm:text-[26px]">
+              <div className="flex flex-col items-center text-center [@media(max-height:520px)]:flex-row [@media(max-height:520px)]:justify-between [@media(max-height:520px)]:gap-3 [@media(max-height:520px)]:border-b [@media(max-height:520px)]:border-[#2f2347] [@media(max-height:520px)]:pb-2.5">
+                <div className="monopoly-logo-banner rounded-xl px-5 py-2 text-[22px] font-black tracking-[0.09em] text-white uppercase sm:px-6 sm:text-[26px] [@media(max-height:520px)]:rounded-lg [@media(max-height:520px)]:px-3.5 [@media(max-height:520px)]:py-1 [@media(max-height:520px)]:text-[16px]">
                   MONOPOLY GAME
                 </div>
-                <div className="mt-2.5 flex items-center gap-2.5">
+                <div className="mt-2.5 flex items-center gap-2.5 [@media(max-height:520px)]:mt-0">
                   <DieFace value={5} size={22} />
                   <span className="text-xs font-semibold text-[#c5bde0]">
                     {inFree4Talk ? `Voice Room · ${participantCount} online` : '2–8 Players · Fast & Official'}
@@ -1451,8 +1452,8 @@ export default function App() {
 
               {/* Free4Talk GUEST Waiting View */}
               {inFree4Talk && !isOwner ? (
-                <div className="mt-5">
-                  <div className="rounded-xl border border-[#34274f] bg-[#211834] p-5 text-center">
+                <div className="mt-5 [@media(max-height:520px)]:mt-3">
+                  <div className="rounded-xl border border-[#34274f] bg-[#211834] p-5 text-center [@media(max-height:520px)]:p-3.5">
                     <Users size={28} className="mx-auto text-[#a78bfa]" />
                     <div className="mt-2.5 text-sm font-bold text-[#f5f2ff]">
                       Waiting for host…
@@ -1463,14 +1464,14 @@ export default function App() {
                   </div>
                 </div>
               ) : (
-                <div className="mt-5 space-y-3">
+                <div className="mt-5 space-y-3 [@media(max-height:520px)]:mt-3 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-2 [@media(max-height:520px)]:items-start [@media(max-height:520px)]:gap-2.5 [@media(max-height:520px)]:space-y-0">
                   {/* Owner Mode Switch inside Free4Talk */}
                   {inFree4Talk && (
-                    <div className="flex gap-1 rounded-xl bg-[#130d20] p-1">
+                    <div className="flex gap-1 rounded-xl bg-[#130d20] p-1 [@media(max-height:520px)]:col-span-2">
                       <button
                         type="button"
                         onClick={() => setTitleTab('FRIENDS')}
-                        className={`min-h-[40px] flex-1 rounded-lg text-xs font-bold transition ${
+                        className={`min-h-[40px] flex-1 rounded-lg text-xs font-bold transition [@media(max-height:520px)]:min-h-[34px] ${
                           titleTab === 'FRIENDS'
                             ? 'bg-[#6b4eff] text-white shadow'
                             : 'text-[#9489b3] hover:text-white'
@@ -1481,7 +1482,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setTitleTab('SOLO')}
-                        className={`min-h-[40px] flex-1 rounded-lg text-xs font-bold transition ${
+                        className={`min-h-[40px] flex-1 rounded-lg text-xs font-bold transition [@media(max-height:520px)]:min-h-[34px] ${
                           titleTab === 'SOLO'
                             ? 'bg-[#6b4eff] text-white shadow'
                             : 'text-[#9489b3] hover:text-white'
@@ -1492,154 +1493,160 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Clean Map Card */}
-                  <div className="flex items-center gap-3 rounded-xl border border-[#34274f] bg-[#211834] p-2.5">
-                    <BoardMapMiniIcon mapId={activeMap.id} size={52} />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[10.5px] font-semibold tracking-wider text-[#9489b3] uppercase">
-                        Map
+                  {/* Left Column on landscape: Map + Players */}
+                  <div className="space-y-3 [@media(max-height:520px)]:space-y-2.5">
+                    {/* Clean Map Card */}
+                    <div className="flex items-center gap-3 rounded-xl border border-[#34274f] bg-[#211834] p-2.5 [@media(max-height:520px)]:p-2">
+                      <BoardMapMiniIcon mapId={activeMap.id} size={48} className="shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10.5px] font-semibold tracking-wider text-[#9489b3] uppercase">
+                          Map
+                        </div>
+                        <div className="truncate text-sm font-bold text-white">{activeMap.label}</div>
                       </div>
-                      <div className="truncate text-sm font-bold text-white">{activeMap.label}</div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewMapId(activeMap.id)}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329] text-[#c4b5fd] transition hover:border-[#7c5cff] hover:text-white"
-                        aria-label="Preview map"
-                        title="Preview map"
-                      >
-                        <Eye size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowMapPickerModal(true)}
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#46366c] bg-[#2a1f45] px-3 text-xs font-bold text-[#f5f2ff] transition hover:border-[#7c5cff]"
-                      >
-                        Change
-                        <ChevronRight size={13} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Clean Players Selector */}
-                  <div className="rounded-xl border border-[#34274f] bg-[#211834] p-3">
-                    <div className="mb-2 flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#d1c9e6]">Players</span>
-                      <span className="tabular-nums font-bold text-[#a78bfa]">
-                        {isRoomTab
-                          ? `Up to ${playerCountValue}`
-                          : `You + ${playerCountValue - 1} ${playerCountValue - 1 === 1 ? 'bot' : 'bots'}`}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-7 gap-1.5">
-                      {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <button
-                          key={n}
                           type="button"
-                          onClick={() => {
-                            if (isRoomTab) {
-                              setSoloSettings((prev) => ({ ...prev, maxPlayers: n }));
-                            } else {
-                              setSoloBotCount(n);
-                            }
-                          }}
-                          className={`tabular-nums min-h-[40px] rounded-lg border text-xs font-bold transition ${
-                            playerCountValue === n
-                              ? 'border-[#8e75ff] bg-[#6b4eff] text-white'
-                              : 'border-[#3a2d57] bg-[#1a1329] text-[#d1c9e6] hover:border-[#6b4eff]'
-                          }`}
+                          onClick={() => setPreviewMapId(activeMap.id)}
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329] text-[#c4b5fd] transition hover:border-[#7c5cff] hover:text-white [@media(max-height:520px)]:h-9 [@media(max-height:520px)]:w-9"
+                          aria-label="Preview map"
+                          title="Preview map"
                         >
-                          {n}
+                          <Eye size={16} />
                         </button>
-                      ))}
+                        <button
+                          type="button"
+                          onClick={() => setShowMapPickerModal(true)}
+                          className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#46366c] bg-[#2a1f45] px-3 text-xs font-bold text-[#f5f2ff] transition hover:border-[#7c5cff] [@media(max-height:520px)]:min-h-[36px] [@media(max-height:520px)]:px-2.5"
+                        >
+                          Change
+                          <ChevronRight size={13} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Clean Players Selector */}
+                    <div className="rounded-xl border border-[#34274f] bg-[#211834] p-3 [@media(max-height:520px)]:p-2.5">
+                      <div className="mb-2 flex items-center justify-between text-xs [@media(max-height:520px)]:mb-1.5">
+                        <span className="font-semibold text-[#d1c9e6]">Players</span>
+                        <span className="tabular-nums font-bold text-[#a78bfa]">
+                          {isRoomTab
+                            ? `Up to ${playerCountValue}`
+                            : `You + ${playerCountValue - 1} ${playerCountValue - 1 === 1 ? 'bot' : 'bots'}`}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-7 gap-1.5">
+                        {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => {
+                              if (isRoomTab) {
+                                setSoloSettings((prev) => ({ ...prev, maxPlayers: n }));
+                              } else {
+                                setSoloBotCount(n);
+                              }
+                            }}
+                            className={`tabular-nums min-h-[40px] rounded-lg border text-xs font-bold transition [@media(max-height:520px)]:min-h-[34px] ${
+                              playerCountValue === n
+                                ? 'border-[#8e75ff] bg-[#6b4eff] text-white'
+                                : 'border-[#3a2d57] bg-[#1a1329] text-[#d1c9e6] hover:border-[#6b4eff]'
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
-                  {/* Teams Mode Toggle (outside Settings) */}
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#34274f] bg-[#211834] px-3.5 py-2.5">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329]">
-                        <Snowflake size={13} className="text-[#60a5fa]" />
-                        <Flame size={13} className="-ml-0.5 text-[#fb923c]" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-bold text-[#f5f2ff]">Teams Mode</div>
-                        <div className="truncate text-[10.5px] text-[#9489b3]">
-                          Blue Ice vs Orange Fire · $0 rent
+                  {/* Right Column on landscape: Teams + Settings + Primary CTA */}
+                  <div className="space-y-3 [@media(max-height:520px)]:space-y-2.5">
+                    {/* Teams Mode Toggle (outside Settings) */}
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#34274f] bg-[#211834] px-3.5 py-2.5 [@media(max-height:520px)]:px-3 [@media(max-height:520px)]:py-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329]">
+                          <Snowflake size={13} className="text-[#60a5fa]" />
+                          <Flame size={13} className="-ml-0.5 text-[#fb923c]" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-bold text-[#f5f2ff]">Teams Mode</div>
+                          <div className="truncate text-[10.5px] text-[#9489b3]">
+                            Blue Ice vs Orange Fire · $0 rent
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={soloSettings.teamsMode}
-                      aria-label="Teams Mode"
-                      onClick={() =>
-                        setSoloSettings((prev) => ({ ...prev, teamsMode: !prev.teamsMode }))
-                      }
-                      className={`relative inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
-                        soloSettings.teamsMode
-                          ? 'border-[#7d62ff] bg-[#6b4eff]'
-                          : 'border-[#3a2f56] bg-[#362c4f]'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-sm transition-transform ${
-                          soloSettings.teamsMode ? 'translate-x-[23px]' : 'translate-x-[3px]'
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={soloSettings.teamsMode}
+                        aria-label="Teams Mode"
+                        onClick={() =>
+                          setSoloSettings((prev) => ({ ...prev, teamsMode: !prev.teamsMode }))
+                        }
+                        className={`relative inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                          soloSettings.teamsMode
+                            ? 'border-[#7d62ff] bg-[#6b4eff]'
+                            : 'border-[#3a2f56] bg-[#362c4f]'
                         }`}
-                      />
+                      >
+                        <span
+                          className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-sm transition-transform ${
+                            soloSettings.teamsMode ? 'translate-x-[23px]' : 'translate-x-[3px]'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {/* Compact Settings Trigger */}
+                    <button
+                      type="button"
+                      onClick={() => setShowSettingsModal(true)}
+                      className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#211834] px-3.5 text-left transition hover:border-[#6b4eff]/75 [@media(max-height:520px)]:min-h-[40px] [@media(max-height:520px)]:px-3"
+                    >
+                      <span className="flex min-w-0 items-center gap-2 text-xs font-bold text-[#e6e0ff]">
+                        <Settings2 size={15} className="shrink-0 text-[#a78bfa]" />
+                        <span className="truncate">Game settings</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-[#9489b3]">
+                        <span className="max-w-[140px] truncate">{quickTags.join(' · ')}</span>
+                        <ChevronRight size={13} />
+                      </span>
                     </button>
+
+                    {/* Primary Action Button */}
+                    {isRoomTab ? (
+                      <button
+                        type="button"
+                        onClick={handleCreateRoom}
+                        className="btn-violet inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold [@media(max-height:520px)]:min-h-[42px]"
+                      >
+                        <Plus size={18} strokeWidth={2.5} />
+                        Create Room
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAppearanceMode('SOLO_START');
+                          setShowAppearancePicker(true);
+                        }}
+                        className="btn-violet inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold [@media(max-height:520px)]:min-h-[42px]"
+                      >
+                        <Play size={17} strokeWidth={2.5} />
+                        Play Now
+                      </button>
+                    )}
                   </div>
-
-                  {/* Compact Settings Trigger */}
-                  <button
-                    type="button"
-                    onClick={() => setShowSettingsModal(true)}
-                    className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#211834] px-3.5 text-left transition hover:border-[#6b4eff]/75"
-                  >
-                    <span className="flex min-w-0 items-center gap-2 text-xs font-bold text-[#e6e0ff]">
-                      <Settings2 size={15} className="shrink-0 text-[#a78bfa]" />
-                      <span className="truncate">Game settings</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-[#9489b3]">
-                      <span className="max-w-[140px] truncate">{quickTags.join(' · ')}</span>
-                      <ChevronRight size={13} />
-                    </span>
-                  </button>
-
-                  {/* Primary Action Button */}
-                  {isRoomTab ? (
-                    <button
-                      type="button"
-                      onClick={handleCreateRoom}
-                      className="btn-violet inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold"
-                    >
-                      <Plus size={18} strokeWidth={2.5} />
-                      Create Room
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAppearanceMode('SOLO_START');
-                        setShowAppearancePicker(true);
-                      }}
-                      className="btn-violet inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold"
-                    >
-                      <Play size={17} strokeWidth={2.5} />
-                      Play Now
-                    </button>
-                  )}
                 </div>
               )}
 
               {/* Minimal Footer */}
-              <div className="mt-4 flex items-center justify-between border-t border-[#2f2347] pt-3">
+              <div className="mt-4 flex items-center justify-between border-t border-[#2f2347] pt-3 [@media(max-height:520px)]:mt-2.5 [@media(max-height:520px)]:pt-2">
                 <button
                   type="button"
                   onClick={() => setShowRules(true)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#c5bde0] hover:text-white"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#c5bde0] hover:text-white [@media(max-height:520px)]:min-h-[30px]"
                 >
                   <BookOpen size={14} />
                   Rules
@@ -1648,7 +1655,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setShowSoundStudio(true)}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#c4b5fd] hover:text-white"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#c4b5fd] hover:text-white [@media(max-height:520px)]:min-h-[30px]"
                   >
                     <SlidersHorizontal size={14} />
                     Sounds
@@ -1656,7 +1663,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={toggleSound}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#c5bde0] hover:text-white"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#c5bde0] hover:text-white [@media(max-height:520px)]:min-h-[30px]"
                     aria-label={muted ? 'Unmute' : 'Mute'}
                   >
                     {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
@@ -2175,6 +2182,47 @@ export default function App() {
           </div>
         );
 
+        const compactUtilityButtons = (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setShowRules(true)}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#34274f] bg-[#1e1630] text-[#c5bde0] hover:text-white"
+              aria-label="Rules"
+              title="Rules"
+            >
+              <BookOpen size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSoundStudio(true)}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#4a3973] bg-[#241a3a] text-[#d3c8ff] hover:border-[#8a65eb] hover:text-white"
+              aria-label="Open Sound Studio"
+              title="Sounds"
+            >
+              <SlidersHorizontal size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={toggleSound}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#34274f] bg-[#1e1630] text-[#c5bde0] hover:text-white"
+              aria-label={muted ? 'Unmute' : 'Mute'}
+              title={muted ? 'Unmute' : 'Mute'}
+            >
+              {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+            </button>
+            <button
+              type="button"
+              onClick={handleLeaveToTitle}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#34274f] bg-[#1e1630] text-[#c5bde0] hover:text-white"
+              aria-label="Leave game"
+              title="Leave game"
+            >
+              <LogOut size={13} />
+            </button>
+          </div>
+        );
+
         return (
         <div className="flex h-full min-h-0 flex-col">
           {/* Mobile/tablet-portrait-only slim utility icon bar (NO logo/title/vacation pot) */}
@@ -2182,12 +2230,7 @@ export default function App() {
             {utilityButtons}
           </div>
 
-          {/* Phone-landscape floating utility buttons (top-right, ZERO header height) */}
-          <div className="game-landscape-utility pointer-events-auto fixed top-1.5 right-2 z-30">
-            {utilityButtons}
-          </div>
-
-          {/* Main Game Area: Large Square Board + Desktop-Only Right Sidebar */}
+          {/* Main Game Area: Large Square Board + Desktop/Tablet-Landscape Right Sidebar (OR 3-column phone-landscape rails) */}
           <main className="game-layout relative flex min-h-0 flex-1 overflow-hidden">
             {/* Square Dark Board + Board-Centered Popups */}
             <div className="game-board-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [container-type:size]">
@@ -2419,7 +2462,11 @@ export default function App() {
                   </div>
 
                   {/* Compact Player Chips Strip */}
-                  <div className="scroll-thin mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:justify-center">
+                  <div
+                    className={`scroll-thin mt-2 flex items-center gap-1 pb-0.5 sm:mt-2.5 sm:gap-1.5 sm:justify-center ${
+                      game.players.length <= 4 ? 'justify-between overflow-x-hidden' : 'overflow-x-auto'
+                    }`}
+                  >
                     {game.players.map((p) => {
                       const isTurn = currentPlayer?.id === p.id && !p.bankrupt;
                       const isHighlighted = highlightedPlayerId === p.id;
@@ -2435,7 +2482,9 @@ export default function App() {
                               ? { borderColor: p.color, backgroundColor: `${p.color}22` }
                               : undefined
                           }
-                          className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-left transition ${
+                          className={`flex items-center justify-center gap-1 rounded-full border px-1.5 py-1 text-left transition sm:gap-1.5 sm:px-2 ${
+                            game.players.length <= 4 ? 'min-w-0 flex-1 sm:flex-none' : 'shrink-0'
+                          } ${
                             isTurn || isHighlighted
                               ? 'shadow-[0_0_12px_rgba(107,78,255,0.22)]'
                               : 'border-[#33274e] bg-[#211834] hover:border-[#4e3e75]'
@@ -2449,7 +2498,7 @@ export default function App() {
                               color={p.color}
                               skin={p.skin}
                               label={p.name}
-                              size={24}
+                              size={20}
                               inFree4Talk={inFree4Talk}
                             />
                             {game.settings.teamsMode && p.team && (
@@ -2460,7 +2509,7 @@ export default function App() {
                               </span>
                             )}
                           </div>
-                          <span className="tabular-nums text-[12px] font-extrabold text-white">
+                          <span className="tabular-nums truncate text-[10.5px] font-extrabold text-white sm:text-[12px]">
                             {p.bankrupt ? 'Out' : `$${p.cash}`}
                           </span>
                         </button>
@@ -2470,41 +2519,45 @@ export default function App() {
                 </div>
               </div>
 
-              {/* PHONE LANDSCAPE (<1100px wide OR <=520px tall): Floating corner buttons ONLY, zero sidebar */}
-              <div className="game-landscape-controls pointer-events-none fixed inset-x-0 bottom-0 z-30 items-end justify-between px-3 pb-2.5">
-                <div className="pointer-events-auto flex flex-col items-start gap-2">
-                  {game.phase !== 'GAME_OVER' && currentPlayer && !currentPlayer.isBot && (
-                    <TurnTimerPill
-                      deadline={game.turnDeadline}
-                      isMyTurn={!isSpectator && currentPlayer.id === myId && !currentPlayer.bankrupt}
-                      isSpectator={isSpectator}
-                      turnTimeExtended={Boolean(game.turnTimeExtended)}
-                      targetId={currentPlayer.id}
-                      targetName={currentPlayer.name}
-                      onAction={dispatchAction}
-                      floating
-                    />
+              {/* PHONE LANDSCAPE LEFT RAIL (<=520px tall): Timer + Players button, ZERO board overlap */}
+              <div className="game-landscape-rail-left">
+                {game.phase !== 'GAME_OVER' && currentPlayer && !currentPlayer.isBot && (
+                  <TurnTimerPill
+                    deadline={game.turnDeadline}
+                    isMyTurn={!isSpectator && currentPlayer.id === myId && !currentPlayer.bankrupt}
+                    isSpectator={isSpectator}
+                    turnTimeExtended={Boolean(game.turnTimeExtended)}
+                    targetId={currentPlayer.id}
+                    targetName={currentPlayer.name}
+                    onAction={dispatchAction}
+                    floating
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileTradesOpen(false);
+                    setMobileSheetOpen(true);
+                  }}
+                  className="relative inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-[#5a468c] bg-[#6b4eff] px-2.5 text-xs font-bold text-white shadow-lg"
+                >
+                  <Users size={15} className="shrink-0" />
+                  <span className="truncate">Players</span>
+                  {myOwnedSpaces.length > 0 && (
+                    <span className="tabular-nums shrink-0 rounded-full bg-[#34d399] px-1.5 py-0.5 text-[10px] font-black text-[#0f172a]">
+                      {myOwnedSpaces.length}
+                    </span>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileTradesOpen(false);
-                      setMobileSheetOpen(true);
-                    }}
-                    className="relative inline-flex h-10 items-center gap-1.5 rounded-full border border-[#5a468c] bg-[#6b4eff] px-3.5 text-xs font-bold text-white shadow-lg"
-                  >
-                    <Users size={15} />
-                    <span>Players</span>
-                    {myOwnedSpaces.length > 0 && (
-                      <span className="tabular-nums rounded-full bg-[#34d399] px-1.5 py-0.5 text-[10px] font-black text-[#0f172a]">
-                        {myOwnedSpaces.length}
-                      </span>
-                    )}
-                  </button>
-                </div>
+                </button>
+              </div>
 
-                <div className="pointer-events-auto flex flex-col items-end gap-2">
-                  <div className="max-w-[190px] rounded-xl border border-[#3a2d57] bg-[#1a1329]/92 p-2 shadow-xl backdrop-blur-xs">
+              {/* PHONE LANDSCAPE RIGHT RAIL (<=520px tall): Icon utility row + Turn action + Trade button, ZERO board overlap */}
+              <div className="game-landscape-rail-right">
+                <div className="game-landscape-utility w-full justify-end">
+                  {compactUtilityButtons}
+                </div>
+                <div className="flex w-full flex-col items-end gap-2">
+                  <div className="w-full rounded-xl border border-[#3a2d57] bg-[#1a1329]/95 p-1.5 shadow-xl">
                     <TurnActionControls
                       game={game}
                       myId={myId}
@@ -2512,13 +2565,14 @@ export default function App() {
                       isSpectator={isSpectator}
                       onAction={dispatchAction}
                       sheetMode
+                      compact
                     />
                   </div>
                   <button
                     type="button"
                     disabled={game.phase === 'AUCTION' || isSpectator}
                     onClick={() => setShowTradeModal(true)}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#5a468c] bg-[#2a1f45] px-3.5 text-xs font-bold text-[#e6e0ff] shadow-lg disabled:opacity-40"
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-[#5a468c] bg-[#2a1f45] px-3 text-xs font-bold text-[#e6e0ff] shadow-lg disabled:opacity-40"
                   >
                     <Handshake size={15} />
                     <span>Trade</span>
