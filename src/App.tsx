@@ -19,10 +19,13 @@ import {
   Play,
   Plus,
   Settings2,
+  Shield,
   SlidersHorizontal,
   Snowflake,
+  Sparkles,
   TrainFront,
   UserMinus,
+  UserPlus,
   Users,
   Volume2,
   VolumeX,
@@ -62,6 +65,18 @@ import {
 } from './game/engine';
 import { isSoundMuted, playSound, setSoundMuted } from './game/sound';
 import {
+  TEAM_META,
+  acceptTeamRequest,
+  buildTeamMapFromPairs,
+  clearTeamState,
+  getPlayerTeamInfo,
+  getTeamRequests,
+  leaveTeam,
+  pruneTeamStateForUser,
+  rejectTeamRequest,
+  sendTeamRequest,
+} from './game/teams';
+import {
   AppScreen,
   AppearanceSkinId,
   BannerEvent,
@@ -74,6 +89,7 @@ import {
   GameState,
   LobbySeat,
   LobbyState,
+  TeamId,
 } from './game/types';
 
 const KICK_COOLDOWN_MS = 30_000;
@@ -105,7 +121,16 @@ function makeEmptyLobby(
     spectators: [],
     kickedUntilById: {},
     started: false,
+    teamPairs: [],
+    teamRequests: [],
   };
+}
+
+function renderTeamGlyph(teamId: TeamId, size = 10) {
+  if (teamId === 'ICE') return <Snowflake size={size} />;
+  if (teamId === 'FIRE') return <Flame size={size} />;
+  if (teamId === 'MINT') return <Shield size={size} />;
+  return <Sparkles size={size} />;
 }
 
 function findNextSeatIndex(seats: LobbySeat[], maxPlayers: number): number {
@@ -354,11 +379,14 @@ export default function App() {
     (userId: string) => {
       const cur = lobbyRef.current;
       if (!cur) return;
-      const nextLobby: LobbyState = {
-        ...cur,
-        seats: cur.seats.filter((s) => s.userId !== userId),
-        spectators: cur.spectators.filter((id) => id !== userId),
-      };
+      const nextLobby: LobbyState = pruneTeamStateForUser(
+        {
+          ...cur,
+          seats: cur.seats.filter((s) => s.userId !== userId),
+          spectators: cur.spectators.filter((id) => id !== userId),
+        },
+        userId
+      );
       if (cur.started && gameRef.current) {
         const res = applyGameAction(gameRef.current, userId, { type: 'DECLARE_BANKRUPTCY' });
         broadcastGameState(nextLobby, res.ok ? res.state : gameRef.current);
@@ -416,12 +444,15 @@ export default function App() {
       if (!cur || targetId === myIdRef.current) return;
 
       const until = Date.now() + KICK_COOLDOWN_MS;
-      const nextLobby: LobbyState = {
-        ...cur,
-        seats: cur.seats.filter((s) => s.userId !== targetId),
-        spectators: cur.spectators.filter((id) => id !== targetId),
-        kickedUntilById: { ...cur.kickedUntilById, [targetId]: until },
-      };
+      const nextLobby: LobbyState = pruneTeamStateForUser(
+        {
+          ...cur,
+          seats: cur.seats.filter((s) => s.userId !== targetId),
+          spectators: cur.spectators.filter((id) => id !== targetId),
+          kickedUntilById: { ...cur.kickedUntilById, [targetId]: until },
+        },
+        targetId
+      );
 
       if (f4tSdk.inFree4Talk) {
         f4tSdk.sendTo(targetId, { type: 'KICKED', until } satisfies F4TMessagePayload, 'TCP');
@@ -436,6 +467,65 @@ export default function App() {
       showToast('Player removed (30s rejoin cooldown).');
     },
     [broadcastGameState, broadcastLobby, showToast]
+  );
+
+  const handleAuthoritativeTeamSend = useCallback(
+    (fromId: string, targetId: string) => {
+      const curL = lobbyRef.current;
+      if (!curL) return;
+      const res = sendTeamRequest(curL, fromId, targetId);
+      if (!res.ok) {
+        if (fromId === myIdRef.current && res.error) showToast(res.error);
+        return;
+      }
+      broadcastLobby(res.lobby);
+      if (fromId === myIdRef.current) showToast('Team request sent.');
+    },
+    [broadcastLobby, showToast]
+  );
+
+  const handleAuthoritativeTeamAccept = useCallback(
+    (actorId: string, requestId: string) => {
+      const curL = lobbyRef.current;
+      if (!curL) return;
+      const res = acceptTeamRequest(curL, actorId, requestId);
+      if (!res.ok) {
+        if (actorId === myIdRef.current && res.error) showToast(res.error);
+        if (res.lobby !== curL) broadcastLobby(res.lobby);
+        return;
+      }
+      broadcastLobby(res.lobby);
+      playSound('buy');
+    },
+    [broadcastLobby, showToast]
+  );
+
+  const handleAuthoritativeTeamReject = useCallback(
+    (actorId: string, requestId: string) => {
+      const curL = lobbyRef.current;
+      if (!curL) return;
+      const res = rejectTeamRequest(curL, actorId, requestId);
+      if (!res.ok) {
+        if (actorId === myIdRef.current && res.error) showToast(res.error);
+        return;
+      }
+      broadcastLobby(res.lobby);
+    },
+    [broadcastLobby, showToast]
+  );
+
+  const handleAuthoritativeTeamLeave = useCallback(
+    (userId: string) => {
+      const curL = lobbyRef.current;
+      if (!curL) return;
+      const res = leaveTeam(curL, userId);
+      if (!res.ok) {
+        if (userId === myIdRef.current && res.error) showToast(res.error);
+        return;
+      }
+      broadcastLobby(res.lobby);
+    },
+    [broadcastLobby, showToast]
   );
 
   useEffect(() => {
@@ -489,6 +579,18 @@ export default function App() {
               break;
             case 'REQ_SET_COLOR':
               if (fromId) handleAuthoritativeSetColor(fromId, msg.color, msg.skin);
+              break;
+            case 'REQ_TEAM_SEND':
+              if (fromId && msg.targetId) handleAuthoritativeTeamSend(fromId, msg.targetId);
+              break;
+            case 'REQ_TEAM_ACCEPT':
+              if (fromId && msg.requestId) handleAuthoritativeTeamAccept(fromId, msg.requestId);
+              break;
+            case 'REQ_TEAM_REJECT':
+              if (fromId && msg.requestId) handleAuthoritativeTeamReject(fromId, msg.requestId);
+              break;
+            case 'REQ_TEAM_LEAVE':
+              if (fromId) handleAuthoritativeTeamLeave(fromId);
               break;
             case 'REQ_ACTION':
               if (fromId && msg.action) executeAuthoritativeAction(fromId, msg.action);
@@ -600,6 +702,10 @@ export default function App() {
     handleAuthoritativeLeave,
     handleAuthoritativeSetColor,
     handleAuthoritativeSwapSeat,
+    handleAuthoritativeTeamAccept,
+    handleAuthoritativeTeamLeave,
+    handleAuthoritativeTeamReject,
+    handleAuthoritativeTeamSend,
     showBanner,
     showToast,
   ]);
@@ -790,6 +896,47 @@ export default function App() {
     }
   };
 
+  const handleTeamSend = (targetId: string) => {
+    if (inFree4Talk && !isOwner && ownerId) {
+      f4tSdk.sendTo(ownerId, { type: 'REQ_TEAM_SEND', targetId } satisfies F4TMessagePayload, 'TCP');
+      showToast('Team request sent.');
+    } else {
+      handleAuthoritativeTeamSend(myId, targetId);
+    }
+  };
+
+  const handleTeamAccept = (requestId: string) => {
+    if (inFree4Talk && !isOwner && ownerId) {
+      f4tSdk.sendTo(
+        ownerId,
+        { type: 'REQ_TEAM_ACCEPT', requestId } satisfies F4TMessagePayload,
+        'TCP'
+      );
+    } else {
+      handleAuthoritativeTeamAccept(myId, requestId);
+    }
+  };
+
+  const handleTeamReject = (requestId: string) => {
+    if (inFree4Talk && !isOwner && ownerId) {
+      f4tSdk.sendTo(
+        ownerId,
+        { type: 'REQ_TEAM_REJECT', requestId } satisfies F4TMessagePayload,
+        'TCP'
+      );
+    } else {
+      handleAuthoritativeTeamReject(myId, requestId);
+    }
+  };
+
+  const handleTeamLeave = () => {
+    if (inFree4Talk && !isOwner && ownerId) {
+      f4tSdk.sendTo(ownerId, { type: 'REQ_TEAM_LEAVE' } satisfies F4TMessagePayload, 'TCP');
+    } else {
+      handleAuthoritativeTeamLeave(myId);
+    }
+  };
+
   const launchSoloGame = (chosenColor: string, chosenSkin: AppearanceSkinId = 'classic') => {
     const taken = new Set<string>([chosenColor.toLowerCase()]);
     const seats: LobbySeat[] = [
@@ -865,8 +1012,15 @@ export default function App() {
       return;
     }
 
-    const nextLobby: LobbyState = { ...lobby, started: true };
-    const nextGame = createInitialGameState(seats, undefined, lobby.settings);
+    const nextLobby: LobbyState = { ...lobby, started: true, teamRequests: [] };
+    const nextGame = createInitialGameState(
+      seats,
+      undefined,
+      lobby.settings,
+      lobby.settings.teamsMode
+        ? { explicitTeams: buildTeamMapFromPairs(lobby.teamPairs ?? []) }
+        : undefined
+    );
     broadcastGameState(nextLobby, nextGame);
     setScreen('GAME');
     playSound('buy');
@@ -908,6 +1062,7 @@ export default function App() {
         color: p.color,
         skin: p.skin,
         tokenShape: p.tokenShape,
+        team: p.team,
       })) ?? lobby.seats,
       inFree4Talk ? undefined : Object.fromEntries((game?.players ?? []).map((p) => [p.id, p.name])),
       game?.settings ?? lobby.settings
@@ -1518,16 +1673,12 @@ export default function App() {
       {screen === 'LOBBY' && lobby && (() => {
         const lobbyMap =
           BOARD_MAPS.find((m) => m.id === lobby.settings.boardMap) ?? BOARD_MAPS[0];
-        const sortedSeatedIndices = lobby.seats
-          .map((s) => s.seatIndex)
-          .sort((a, b) => a - b);
-        const getSeatTeam = (seatIdx: number): 'ICE' | 'FIRE' | undefined => {
-          if (!lobby.settings.teamsMode) return undefined;
-          if (lobby.fillWithBots) return seatIdx % 2 === 0 ? 'ICE' : 'FIRE';
-          const occupiedOrder = sortedSeatedIndices.indexOf(seatIdx);
-          if (occupiedOrder >= 0) return occupiedOrder % 2 === 0 ? 'ICE' : 'FIRE';
-          return seatIdx % 2 === 0 ? 'ICE' : 'FIRE';
-        };
+        const allTeamRequests = getTeamRequests(lobby);
+        const myTeamInfo = getPlayerTeamInfo(lobby, myId);
+        const incomingTeamRequests = lobby.settings.teamsMode
+          ? allTeamRequests.filter((r) => r.toId === myId)
+          : [];
+        const amSeatedInLobby = lobby.seats.some((s) => s.userId === myId);
         return (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden p-2.5 sm:p-3.5 [@media(max-height:520px)]:p-2">
             <div className="flex max-h-full w-full max-w-[540px] flex-col overflow-hidden rounded-2xl border border-[#34274f] bg-[#1a1329] p-3.5 shadow-2xl sm:p-4 [@media(max-height:520px)]:p-3">
@@ -1629,7 +1780,9 @@ export default function App() {
                     <div className="min-w-0">
                       <div className="truncate text-xs font-bold text-white">Teams Mode</div>
                       <div className="truncate text-[10.5px] text-[#9489b3]">
-                        Blue Ice vs Orange Fire · $0 rent
+                        {lobby.settings.teamsMode
+                          ? 'Request any free player · Accept to pair · $0 rent'
+                          : 'Host must turn on Teams Mode to form teams'}
                       </div>
                     </div>
                   </div>
@@ -1639,12 +1792,14 @@ export default function App() {
                       role="switch"
                       aria-checked={lobby.settings.teamsMode}
                       aria-label="Teams Mode"
-                      onClick={() =>
-                        broadcastLobby({
+                      onClick={() => {
+                        const nextOn = !lobby.settings.teamsMode;
+                        const updated: LobbyState = {
                           ...lobby,
-                          settings: { ...lobby.settings, teamsMode: !lobby.settings.teamsMode },
-                        })
-                      }
+                          settings: { ...lobby.settings, teamsMode: nextOn },
+                        };
+                        broadcastLobby(nextOn ? updated : clearTeamState(updated));
+                      }}
                       className={`relative inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
                         lobby.settings.teamsMode
                           ? 'border-[#7d62ff] bg-[#6b4eff]'
@@ -1669,6 +1824,68 @@ export default function App() {
                     </span>
                   )}
                 </div>
+
+                {/* Incoming Team Requests Banner */}
+                {lobby.settings.teamsMode && incomingTeamRequests.length > 0 && (
+                  <div className="space-y-1.5">
+                    {incomingTeamRequests.map((req) => {
+                      const sender = lobby.seats.find((s) => s.userId === req.fromId);
+                      if (!sender) return null;
+                      return (
+                        <div
+                          key={req.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#7c5cff]/55 bg-[#281c47] px-3 py-2 shadow-lg"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <F4TAvatar
+                              userId={sender.userId}
+                              isBot={sender.isBot}
+                              color={sender.color}
+                              skin={sender.skin}
+                              label="P"
+                              size={26}
+                              inFree4Talk={inFree4Talk}
+                            />
+                            <div className="flex min-w-0 flex-col">
+                              <F4TName
+                                userId={sender.userId}
+                                isBot={sender.isBot}
+                                fallbackName={`Player ${sender.seatIndex + 1}`}
+                                inFree4Talk={inFree4Talk}
+                                width={140}
+                                height={16}
+                                fontSize={12.5}
+                                fontWeight={700}
+                                color="#f5f2ff"
+                              />
+                              <span className="text-[10.5px] font-semibold text-[#c4b5fd]">
+                                wants to team up with you
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleTeamAccept(req.id)}
+                              className="inline-flex min-h-[30px] items-center gap-1 rounded-lg bg-[#10b981] px-2.5 text-[11px] font-bold text-[#052e16] transition hover:brightness-110"
+                            >
+                              <Check size={12} strokeWidth={2.8} />
+                              Accept
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleTeamReject(req.id)}
+                              className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#ef4444]/45 bg-[#ef4444]/15 px-2.5 text-[11px] font-bold text-[#fecaca] transition hover:bg-[#ef4444]/30"
+                            >
+                              <X size={12} strokeWidth={2.6} />
+                              Reject
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Scrollable Seats & Spectators */}
@@ -1677,27 +1894,40 @@ export default function App() {
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:520px)]:gap-1.5">
                   {Array.from({ length: lobby.maxPlayers }).map((_, seatIdx) => {
                     const seated = lobby.seats.find((s) => s.seatIndex === seatIdx);
-                    const mySeated = lobby.seats.some((s) => s.userId === myId);
-                    const seatTeam = getSeatTeam(seatIdx);
-                    const teamBorderClass =
-                      seatTeam === 'ICE'
-                        ? 'border-[#3b82f6]/45'
-                        : seatTeam === 'FIRE'
-                          ? 'border-[#f97316]/45'
-                          : 'border-[#34274f]';
-                    const teamBadge = seatTeam ? (
+                    const mySeated = amSeatedInLobby;
+                    const seatTeamInfo =
+                      seated && lobby.settings.teamsMode
+                        ? getPlayerTeamInfo(lobby, seated.userId)
+                        : null;
+                    const seatTeam = seatTeamInfo?.teamId;
+                    const teamMeta = seatTeam ? TEAM_META[seatTeam] : null;
+                    const teamBorderClass = teamMeta ? teamMeta.borderClass : 'border-[#34274f]';
+                    const teamBadge = teamMeta && seatTeam ? (
                       <span
-                        className={`inline-flex h-5 shrink-0 items-center gap-0.5 rounded px-1.5 text-[9.5px] font-extrabold tracking-wide uppercase ${
-                          seatTeam === 'ICE'
-                            ? 'border border-[#3b82f6]/40 bg-[#3b82f6]/15 text-[#93c5fd]'
-                            : 'border border-[#f97316]/40 bg-[#f97316]/15 text-[#fdba74]'
-                        }`}
-                        title={seatTeam === 'ICE' ? 'Blue Ice Team' : 'Orange Fire Team'}
+                        className={`inline-flex h-5 shrink-0 items-center gap-0.5 rounded px-1.5 text-[9.5px] font-extrabold tracking-wide uppercase ${teamMeta.badgeClass}`}
+                        title={`${teamMeta.label} Team`}
                       >
-                        {seatTeam === 'ICE' ? <Snowflake size={10} /> : <Flame size={10} />}
-                        {seatTeam === 'ICE' ? 'Ice' : 'Fire'}
+                        {renderTeamGlyph(seatTeam, 10)}
+                        {teamMeta.shortLabel}
                       </span>
                     ) : null;
+                    const outgoingReq =
+                      seated && lobby.settings.teamsMode
+                        ? allTeamRequests.find((r) => r.fromId === myId && r.toId === seated.userId)
+                        : undefined;
+                    const incomingReq =
+                      seated && lobby.settings.teamsMode
+                        ? allTeamRequests.find((r) => r.fromId === seated.userId && r.toId === myId)
+                        : undefined;
+                    const canRequestThisSeat = Boolean(
+                      seated &&
+                        lobby.settings.teamsMode &&
+                        !lobby.started &&
+                        mySeated &&
+                        !myTeamInfo &&
+                        !seatTeamInfo &&
+                        seated.userId !== myId
+                    );
 
                     return (
                       <div
@@ -1716,40 +1946,102 @@ export default function App() {
                                 size={28}
                                 inFree4Talk={inFree4Talk}
                               />
-                              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
                                 <F4TName
                                   userId={seated.userId}
                                   isBot={seated.isBot}
                                   fallbackName={seated.isBot ? `Bot ${seatIdx + 1}` : `Player ${seatIdx + 1}`}
                                   inFree4Talk={inFree4Talk}
-                                  width={lobby.settings.teamsMode ? 88 : 116}
+                                  width={lobby.settings.teamsMode ? 84 : 116}
                                   height={18}
                                   fontSize={13}
                                   fontWeight={700}
                                   color="#f5f2ff"
                                 />
                                 {teamBadge}
+                                {lobby.settings.teamsMode && !seatTeamInfo && !canRequestThisSeat && (
+                                  <span className="rounded bg-[#1a1329] px-1.5 py-0.5 text-[9px] font-bold text-[#8579a8] uppercase">
+                                    Free
+                                  </span>
+                                )}
                               </div>
                             </div>
-                            {seated.userId === lobby.hostId ? (
-                              <span
-                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#eab308]/55 bg-[#eab308]/15 text-[#facc15]"
-                                title="Host"
-                                aria-label="Host"
-                              >
-                                <Crown size={13} />
-                              </span>
-                            ) : isOwner && seated.userId !== myId ? (
-                              <button
-                                type="button"
-                                onClick={() => handleKick(seated.userId)}
-                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#ef4444]/40 bg-[#ef4444]/15 text-[#fecaca] transition hover:bg-[#ef4444]/30"
-                                title="Kick player (30s cooldown)"
-                                aria-label="Kick player"
-                              >
-                                <UserMinus size={13} />
-                              </button>
-                            ) : null}
+                            <div className="flex shrink-0 items-center gap-1">
+                              {lobby.settings.teamsMode &&
+                                seated.userId === myId &&
+                                seatTeamInfo && (
+                                  <button
+                                    type="button"
+                                    onClick={handleTeamLeave}
+                                    className="inline-flex h-7 items-center gap-1 rounded-md border border-[#4a3b6e] bg-[#2a1f45] px-2 text-[10px] font-bold text-[#d8cfff] transition hover:border-[#ef4444]/50 hover:text-[#fecaca]"
+                                    title="Leave current team"
+                                  >
+                                    Leave
+                                  </button>
+                                )}
+                              {canRequestThisSeat && incomingReq && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleTeamAccept(incomingReq.id)}
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#10b981] text-[#052e16] transition hover:brightness-110"
+                                    title="Accept team request"
+                                    aria-label="Accept team request"
+                                  >
+                                    <Check size={13} strokeWidth={2.8} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleTeamReject(incomingReq.id)}
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#ef4444]/45 bg-[#ef4444]/15 text-[#fecaca] transition hover:bg-[#ef4444]/30"
+                                    title="Reject team request"
+                                    aria-label="Reject team request"
+                                  >
+                                    <X size={13} strokeWidth={2.6} />
+                                  </button>
+                                </>
+                              )}
+                              {canRequestThisSeat && !incomingReq && outgoingReq && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleTeamReject(outgoingReq.id)}
+                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-[#facc15]/40 bg-[#facc15]/12 px-2 text-[10px] font-bold text-[#fde047] transition hover:border-[#ef4444]/50 hover:text-[#fecaca]"
+                                  title="Cancel team request"
+                                >
+                                  Pending
+                                </button>
+                              )}
+                              {canRequestThisSeat && !incomingReq && !outgoingReq && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleTeamSend(seated.userId)}
+                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-[#7c5cff]/55 bg-[#6b4eff]/25 px-2 text-[10px] font-bold text-[#e6e0ff] transition hover:bg-[#6b4eff]/45"
+                                  title="Send team request"
+                                >
+                                  <UserPlus size={11} />
+                                  Team
+                                </button>
+                              )}
+                              {seated.userId === lobby.hostId ? (
+                                <span
+                                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#eab308]/55 bg-[#eab308]/15 text-[#facc15]"
+                                  title="Host"
+                                  aria-label="Host"
+                                >
+                                  <Crown size={13} />
+                                </span>
+                              ) : isOwner && seated.userId !== myId ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleKick(seated.userId)}
+                                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#ef4444]/40 bg-[#ef4444]/15 text-[#fecaca] transition hover:bg-[#ef4444]/30"
+                                  title="Kick player (30s cooldown)"
+                                  aria-label="Kick player"
+                                >
+                                  <UserMinus size={13} />
+                                </button>
+                              ) : null}
+                            </div>
                           </>
                         ) : (
                           <div className="flex w-full min-w-0 items-center justify-between gap-2 text-xs text-[#9489b3]">
@@ -1757,7 +2049,6 @@ export default function App() {
                               <span className="truncate">
                                 Seat {seatIdx + 1} · {lobby.fillWithBots ? 'Bot' : 'Open'}
                               </span>
-                              {teamBadge}
                             </div>
                             {mySeated ? (
                               <button
@@ -1845,65 +2136,56 @@ export default function App() {
       })()}
 
       {/* ========== ACTIVE GAME SCREEN ========== */}
-      {screen === 'GAME' && game && (
-        <div className="flex h-full min-h-0 flex-col">
-          {/* Ultra-minimal unobtrusive top utility icons */}
-          <header className="landscape-compact-header flex h-[34px] shrink-0 items-center justify-between gap-1.5 px-2 sm:px-3">
-            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-              <img
-                src="./icon.png"
-                alt="Monopoly Game"
-                width={20}
-                height={20}
-                className="h-5 w-5 shrink-0 rounded-[5px] object-contain"
-              />
-              <span className="whitespace-nowrap text-[10.5px] font-black tracking-[0.05em] text-[#a78bfa] uppercase sm:text-xs sm:tracking-[0.12em]">
-                MONOPOLY GAME
-              </span>
-              {game.settings.freeParkingJackpot && (
-                <span className="tabular-nums whitespace-nowrap rounded-full bg-[#261c3d] px-2 py-0.5 text-[10px] font-bold text-[#4ade80] sm:px-2.5 sm:text-[10.5px]">
-                  <span className="hidden sm:inline">Vacation pot </span>
-                  <span className="sm:hidden">Pot </span>${game.freeParkingPot}
-                </span>
-              )}
-            </div>
+      {screen === 'GAME' && game && (() => {
+        const utilityButtons = (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowRules(true)}
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-[#34274f] bg-[#1e1630] px-2 text-[11px] font-semibold text-[#c5bde0] hover:text-white"
+            >
+              <BookOpen size={12} />
+              <span className="hidden sm:inline">Rules</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSoundStudio(true)}
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-[#4a3973] bg-[#241a3a] px-2 text-[11px] font-semibold text-[#d3c8ff] hover:border-[#8a65eb] hover:text-white"
+              aria-label="Open Sound Studio"
+            >
+              <SlidersHorizontal size={12} />
+              <span className="hidden sm:inline">Sounds</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleSound}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#34274f] bg-[#1e1630] text-[#c5bde0] hover:text-white"
+              aria-label={muted ? 'Unmute' : 'Mute'}
+            >
+              {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+            </button>
+            <button
+              type="button"
+              onClick={handleLeaveToTitle}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#34274f] bg-[#1e1630] text-[#c5bde0] hover:text-white"
+              aria-label="Leave game"
+            >
+              <LogOut size={13} />
+            </button>
+          </div>
+        );
 
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setShowRules(true)}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-[#34274f] bg-[#1e1630] px-2 text-[11px] font-semibold text-[#c5bde0] hover:text-white"
-              >
-                <BookOpen size={12} />
-                <span className="hidden sm:inline">Rules</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowSoundStudio(true)}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-[#4a3973] bg-[#241a3a] px-2 text-[11px] font-semibold text-[#d3c8ff] hover:border-[#8a65eb] hover:text-white"
-                aria-label="Open Sound Studio"
-              >
-                <SlidersHorizontal size={12} />
-                <span className="hidden sm:inline">Sounds</span>
-              </button>
-              <button
-                type="button"
-                onClick={toggleSound}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#34274f] bg-[#1e1630] text-[#c5bde0] hover:text-white"
-                aria-label={muted ? 'Unmute' : 'Mute'}
-              >
-                {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
-              </button>
-              <button
-                type="button"
-                onClick={handleLeaveToTitle}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#34274f] bg-[#1e1630] text-[#c5bde0] hover:text-white"
-                aria-label="Leave game"
-              >
-                <LogOut size={13} />
-              </button>
-            </div>
-          </header>
+        return (
+        <div className="flex h-full min-h-0 flex-col">
+          {/* Mobile/tablet-portrait-only slim utility icon bar (NO logo/title/vacation pot) */}
+          <div className="game-utility-bar-mobile shrink-0">
+            {utilityButtons}
+          </div>
+
+          {/* Phone-landscape floating utility buttons (top-right, ZERO header height) */}
+          <div className="game-landscape-utility pointer-events-auto fixed top-1.5 right-2 z-30">
+            {utilityButtons}
+          </div>
 
           {/* Main Game Area: Large Square Board + Desktop-Only Right Sidebar */}
           <main className="game-layout relative flex min-h-0 flex-1 overflow-hidden">
@@ -2172,13 +2454,9 @@ export default function App() {
                             />
                             {game.settings.teamsMode && p.team && (
                               <span
-                                className={`absolute -right-0.5 -bottom-0.5 flex h-3 w-3 items-center justify-center rounded-full border border-[#1a1329] ${
-                                  p.team === 'ICE'
-                                    ? 'bg-[#38bdf8] text-[#082f49]'
-                                    : 'bg-[#fb923c] text-[#431407]'
-                                }`}
+                                className={`absolute -right-0.5 -bottom-0.5 flex h-3 w-3 items-center justify-center rounded-full border border-[#1a1329] ${TEAM_META[p.team].chipClass}`}
                               >
-                                {p.team === 'ICE' ? <Snowflake size={7} /> : <Flame size={7} />}
+                                {renderTeamGlyph(p.team, 7)}
                               </span>
                             )}
                           </div>
@@ -2331,13 +2609,10 @@ export default function App() {
                                   <div className="flex min-w-0 items-center gap-1.5">
                                     {game.settings.teamsMode && p.team && (
                                       <span
-                                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                                          p.team === 'ICE'
-                                            ? 'bg-[#38bdf8]/20 text-[#38bdf8]'
-                                            : 'bg-[#fb923c]/20 text-[#fb923c]'
-                                        }`}
+                                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${TEAM_META[p.team].badgeClass}`}
+                                        title={`${TEAM_META[p.team].label} Team`}
                                       >
-                                        {p.team === 'ICE' ? <Snowflake size={10} /> : <Flame size={10} />}
+                                        {renderTeamGlyph(p.team, 10)}
                                       </span>
                                     )}
                                     <F4TName userId={p.id} isBot={p.isBot} fallbackName={p.name} inFree4Talk={inFree4Talk} width={120} height={18} fontSize={13} fontWeight={isTurn ? 700 : 600} color={p.bankrupt ? '#9489b3' : '#f5f2ff'} />
@@ -2518,7 +2793,12 @@ export default function App() {
             </div>
 
             {/* DESKTOP RIGHT SIDEBAR (ONLY >=1100px wide AND >520px tall) */}
-            <aside className="game-sidebar-desktop flex-col gap-2.5 overflow-hidden pt-0.5">
+            <aside className="game-sidebar-desktop flex-col gap-2 overflow-hidden py-1.5">
+              {/* 0. Utility buttons cleanly seated inside the desktop sidebar top */}
+              <div className="flex shrink-0 items-center justify-end">
+                {utilityButtons}
+              </div>
+
               {/* 1. PLAYERS ROSTER CARD */}
               <div className="rounded-xl border border-[#2f2449] bg-[#1c142d] p-2 shadow-xl">
                 <div className="space-y-1">
@@ -2557,14 +2837,10 @@ export default function App() {
                           <div className="flex min-w-0 items-center gap-1.5">
                             {game.settings.teamsMode && p.team && (
                               <span
-                                className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                                  p.team === 'ICE'
-                                    ? 'bg-[#38bdf8]/20 text-[#38bdf8]'
-                                    : 'bg-[#fb923c]/20 text-[#fb923c]'
-                                }`}
-                                title={p.team === 'ICE' ? 'Blue Ice Team' : 'Orange Fire Team'}
+                                className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${TEAM_META[p.team].badgeClass}`}
+                                title={`${TEAM_META[p.team].label} Team`}
                               >
-                                {p.team === 'ICE' ? <Snowflake size={10} /> : <Flame size={10} />}
+                                {renderTeamGlyph(p.team, 10)}
                               </span>
                             )}
                             <F4TName
@@ -2849,7 +3125,8 @@ export default function App() {
               />
             )}
         </div>
-      )}
+        );
+      })()}
 
       {/* Live Board Preview Overlay */}
       {previewGameState && (
