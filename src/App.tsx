@@ -1,0 +1,2483 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Bot,
+  Building2,
+  Check,
+  ChevronRight,
+  Crown,
+  Droplets,
+  Eye,
+  Flame,
+  HandCoins,
+  Home,
+  Info,
+  LogOut,
+  Palette,
+  Plane,
+  Play,
+  Plus,
+  Settings2,
+  SlidersHorizontal,
+  Snowflake,
+  TrainFront,
+  UserMinus,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+  Zap,
+} from 'lucide-react';
+import { BoardMapMiniIcon, CountryFlag, DieFace, EyeToken } from './components/BoardGlyphs';
+import { BoardView } from './components/BoardView';
+import { F4TAvatar, F4TName } from './components/F4TIdentity';
+import {
+  AppearancePickerModal,
+  AuctionModal,
+  GameSettingsGrid,
+  IncomingTradeBanner,
+  PropertyModal,
+  RulesModal,
+  TimeOutModal,
+  TradeModal,
+  VictoryModal,
+} from './components/Modals';
+import { SoundStudioModal } from './components/SoundStudioModal';
+import { F4TDisplayMode, f4tSdk } from './free4talk/sdk';
+import {
+  BOARD_MAPS,
+  GROUP_COLORS,
+  PLAYER_COLORS,
+  TOKEN_SHAPES,
+  getBoardSpaces,
+  isAirportMap,
+} from './game/boardData';
+import { getNextBotMove } from './game/bot';
+import {
+  applyGameAction,
+  createInitialGameState,
+  getCurrentPlayer,
+  getPlayerById,
+} from './game/engine';
+import { isSoundMuted, playSound, setSoundMuted } from './game/sound';
+import {
+  AppScreen,
+  AppearanceSkinId,
+  BannerEvent,
+  BoardMapId,
+  BoardSpace,
+  DEFAULT_GAME_SETTINGS,
+  F4TMessagePayload,
+  GameAction,
+  GameSettings,
+  GameState,
+  LobbySeat,
+  LobbyState,
+} from './game/types';
+
+const KICK_COOLDOWN_MS = 30_000;
+const LOCAL_USER_ID = 'local-player';
+
+function makeEmptyLobby(
+  hostId: string,
+  maxPlayers = 6,
+  settings: GameSettings = DEFAULT_GAME_SETTINGS,
+  hostColor: string = PLAYER_COLORS[2],
+  hostSkin: AppearanceSkinId = 'classic'
+): LobbyState {
+  return {
+    isOpen: true,
+    hostId,
+    maxPlayers: settings.maxPlayers ?? maxPlayers,
+    fillWithBots: settings.allowBots,
+    settings,
+    seats: [
+      {
+        seatIndex: 0,
+        userId: hostId,
+        isBot: false,
+        color: hostColor,
+        skin: hostSkin,
+        tokenShape: TOKEN_SHAPES[0],
+      },
+    ],
+    spectators: [],
+    kickedUntilById: {},
+    started: false,
+  };
+}
+
+function findNextSeatIndex(seats: LobbySeat[], maxPlayers: number): number {
+  const taken = new Set(seats.map((s) => s.seatIndex));
+  for (let i = 0; i < maxPlayers; i++) {
+    if (!taken.has(i)) return i;
+  }
+  return -1;
+}
+
+function pickUnusedColor(taken: Set<string>, fallbackIndex: number): string {
+  for (const hex of PLAYER_COLORS) {
+    if (!taken.has(hex.toLowerCase())) return hex;
+  }
+  return PLAYER_COLORS[fallbackIndex % PLAYER_COLORS.length];
+}
+
+function renderMiniDeedIcon(space: BoardSpace, isWorldMap: boolean) {
+  if (space.countryCode) return <CountryFlag code={space.countryCode} size={15} />;
+  if (space.kind === 'RAILROAD') {
+    return isWorldMap ? (
+      <Plane size={13} className="shrink-0 text-[#cbd5e1]" />
+    ) : (
+      <TrainFront size={13} className="shrink-0 text-[#cbd5e1]" />
+    );
+  }
+  if (space.kind === 'UTILITY') {
+    return space.utilityIcon === 'GAS' ? (
+      <Flame size={13} className="shrink-0 text-[#fb923c]" />
+    ) : space.utilityIcon === 'WATER' ? (
+      <Droplets size={13} className="shrink-0 text-[#38bdf8]" />
+    ) : (
+      <Zap size={13} className="shrink-0 text-[#facc15]" />
+    );
+  }
+  return (
+    <span
+      className="h-3 w-3 shrink-0 rounded-full"
+      style={{ backgroundColor: space.group ? GROUP_COLORS[space.group] : '#7c5cff' }}
+    />
+  );
+}
+
+export default function App() {
+  const [inFree4Talk, setInFree4Talk] = useState(false);
+  const [myF4TId, setMyF4TId] = useState<string>(LOCAL_USER_ID);
+  const [ownerId, setOwnerId] = useState<string | null>(null);
+  const [isOwner, setIsOwner] = useState<boolean>(true);
+  const [displayMode, setDisplayMode] = useState<F4TDisplayMode>('NORMAL');
+
+  const [screen, setScreen] = useState<AppScreen>('TITLE');
+  const [titleTab, setTitleTab] = useState<'FRIENDS' | 'SOLO'>('FRIENDS');
+  const [soloBotCount, setSoloBotCount] = useState<number>(4);
+  const [soloSettings, setSoloSettings] = useState<GameSettings>(DEFAULT_GAME_SETTINGS);
+  const [myColor, setMyColor] = useState<string>(PLAYER_COLORS[2]); // Bright green default
+  const [mySkin, setMySkin] = useState<AppearanceSkinId>('classic');
+  const [previewMapId, setPreviewMapId] = useState<BoardMapId | null>(null);
+  const [showAppearancePicker, setShowAppearancePicker] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showMapPickerModal, setShowMapPickerModal] = useState(false);
+  const [joiningRoom, setJoiningRoom] = useState(false);
+  const [participantCount, setParticipantCount] = useState(1);
+  const [appearanceMode, setAppearanceMode] = useState<'SOLO_START' | 'LOBBY_PICK'>('SOLO_START');
+
+  const [lobby, setLobby] = useState<LobbyState | null>(null);
+  const [game, setGame] = useState<GameState | null>(null);
+  const [selectedSpace, setSelectedSpace] = useState<number | null>(null);
+  const [highlightedPlayerId, setHighlightedPlayerId] = useState<string | null>(null);
+  const [showTradeModal, setShowTradeModal] = useState(false);
+  const [dismissedTradeId, setDismissedTradeId] = useState<string | null>(null);
+  const [showRules, setShowRules] = useState(false);
+  const [showSoundStudio, setShowSoundStudio] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
+  const [showMobileDeeds, setShowMobileDeeds] = useState(false);
+  const [muted, setMuted] = useState(isSoundMuted());
+  const [toast, setToast] = useState<string | null>(null);
+  const [banner, setBanner] = useState<BannerEvent | null>(null);
+  const [kickCooldownUntil, setKickCooldownUntil] = useState<number>(0);
+  const [nowTick, setNowTick] = useState<number>(Date.now());
+  const [dismissedTimeout, setDismissedTimeout] = useState(false);
+  const [propTipDismissed, setPropTipDismissed] = useState(() => {
+    try {
+      return window.localStorage.getItem('monopoly_prop_tip_dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [cashDeltas, setCashDeltas] = useState<Record<string, { amount: number; key: number }>>({});
+
+  const lobbyRef = useRef<LobbyState | null>(null);
+  const gameRef = useRef<GameState | null>(null);
+  const isOwnerRef = useRef<boolean>(true);
+  const myIdRef = useRef<string>(LOCAL_USER_ID);
+  const myColorRef = useRef<string>(PLAYER_COLORS[2]);
+  const mySkinRef = useRef<AppearanceSkinId>('classic');
+  const knownParticipantIdsRef = useRef<Set<string>>(new Set());
+  const bannerSeqRef = useRef<number>(0);
+  const toastTimerRef = useRef<number | null>(null);
+  const bannerTimerRef = useRef<number | null>(null);
+  const prevCashRef = useRef<Record<string, number>>({});
+  const deltaTimersRef = useRef<Record<string, number>>({});
+  const deltaSeqRef = useRef<number>(0);
+  const prevTurnIdRef = useRef<string | null>(null);
+  const prevTradeIdRef = useRef<string | null>(null);
+
+  lobbyRef.current = lobby;
+  gameRef.current = game;
+  isOwnerRef.current = isOwner;
+  myIdRef.current = myF4TId;
+  myColorRef.current = myColor;
+  mySkinRef.current = mySkin;
+
+  const myId = inFree4Talk ? myF4TId : LOCAL_USER_ID;
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  const showBanner = useCallback((ev: BannerEvent) => {
+    setBanner(ev);
+    if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
+    bannerTimerRef.current = window.setTimeout(() => setBanner(null), 3000);
+  }, []);
+
+  const broadcastLobby = useCallback((nextLobby: LobbyState) => {
+    setLobby(nextLobby);
+    lobbyRef.current = nextLobby;
+    if (f4tSdk.inFree4Talk && isOwnerRef.current) {
+      f4tSdk.broadcast({ type: 'LOBBY_SYNC', lobby: nextLobby } satisfies F4TMessagePayload, 'TCP');
+    }
+  }, []);
+
+  const broadcastGameState = useCallback((nextLobby: LobbyState, nextGame: GameState | null) => {
+    setLobby(nextLobby);
+    setGame(nextGame);
+    lobbyRef.current = nextLobby;
+    gameRef.current = nextGame;
+    if (f4tSdk.inFree4Talk && isOwnerRef.current) {
+      f4tSdk.broadcast(
+        { type: 'STATE_SYNC', lobby: nextLobby, game: nextGame } satisfies F4TMessagePayload,
+        'TCP'
+      );
+    }
+  }, []);
+
+  const emitBanner = useCallback(
+    (actorId: string | undefined, suffix: string) => {
+      const g = gameRef.current;
+      const actor = actorId && g ? getPlayerById(g, actorId) : undefined;
+      const ev: BannerEvent = {
+        seq: ++bannerSeqRef.current,
+        actorId,
+        actorName: actor?.name,
+        actorIsBot: actor?.isBot,
+        suffix,
+      };
+      showBanner(ev);
+      if (f4tSdk.inFree4Talk && isOwnerRef.current) {
+        f4tSdk.broadcast({ type: 'EVENT_BANNER', banner: ev } satisfies F4TMessagePayload, 'TCP');
+      }
+    },
+    [showBanner]
+  );
+
+  const executeAuthoritativeAction = useCallback(
+    (actorId: string, action: GameAction) => {
+      const curGame = gameRef.current;
+      const curLobby = lobbyRef.current;
+      if (!curGame || !curLobby) return;
+
+      const res = applyGameAction(curGame, actorId, action);
+      if (!res.ok) {
+        if (actorId === myIdRef.current && res.error) {
+          showToast(res.error);
+          playSound('error');
+        }
+        return;
+      }
+
+      if (res.sound) playSound(res.sound);
+      broadcastGameState(curLobby, res.state);
+      if (res.bannerSuffix) emitBanner(res.bannerActorId, res.bannerSuffix);
+    },
+    [broadcastGameState, emitBanner, showToast]
+  );
+
+  const dispatchAction = useCallback(
+    (action: GameAction) => {
+      if (f4tSdk.inFree4Talk && !isOwnerRef.current) {
+        const host = f4tSdk.getOwnerId();
+        if (host) {
+          f4tSdk.sendTo(host, { type: 'REQ_ACTION', action } satisfies F4TMessagePayload, 'TCP');
+        }
+        return;
+      }
+      executeAuthoritativeAction(myIdRef.current, action);
+    },
+    [executeAuthoritativeAction]
+  );
+
+  const handleAuthoritativeJoin = useCallback(
+    (userId: string) => {
+      const cur = lobbyRef.current;
+      if (!cur || !cur.isOpen) return;
+
+      const now = Date.now();
+      const kickedUntil = cur.kickedUntilById[userId] ?? 0;
+      if (kickedUntil > now) {
+        if (f4tSdk.inFree4Talk) {
+          f4tSdk.sendTo(userId, { type: 'KICKED', until: kickedUntil } satisfies F4TMessagePayload, 'TCP');
+        }
+        return;
+      }
+      if (cur.seats.some((s) => s.userId === userId)) return;
+      if (cur.settings.privateRoom && !cur.spectators.includes(userId)) return;
+
+      const seatIndex = findNextSeatIndex(cur.seats, cur.maxPlayers);
+      const nextSeats = [...cur.seats];
+      let nextSpectators = cur.spectators.filter((id) => id !== userId);
+
+      if (seatIndex >= 0 && !cur.started) {
+        const takenColors = new Set(nextSeats.map((s) => s.color.toLowerCase()));
+        nextSeats.push({
+          seatIndex,
+          userId,
+          isBot: false,
+          color: pickUnusedColor(takenColors, seatIndex),
+          tokenShape: TOKEN_SHAPES[seatIndex % TOKEN_SHAPES.length],
+        });
+      } else {
+        nextSpectators = [...nextSpectators, userId];
+      }
+
+      const nextLobby: LobbyState = { ...cur, seats: nextSeats, spectators: nextSpectators };
+      if (cur.started) broadcastGameState(nextLobby, gameRef.current);
+      else broadcastLobby(nextLobby);
+    },
+    [broadcastGameState, broadcastLobby]
+  );
+
+  const handleAuthoritativeLeave = useCallback(
+    (userId: string) => {
+      const cur = lobbyRef.current;
+      if (!cur) return;
+      const nextLobby: LobbyState = {
+        ...cur,
+        seats: cur.seats.filter((s) => s.userId !== userId),
+        spectators: cur.spectators.filter((id) => id !== userId),
+      };
+      if (cur.started && gameRef.current) {
+        const res = applyGameAction(gameRef.current, userId, { type: 'DECLARE_BANKRUPTCY' });
+        broadcastGameState(nextLobby, res.ok ? res.state : gameRef.current);
+      } else {
+        broadcastLobby(nextLobby);
+      }
+    },
+    [broadcastGameState, broadcastLobby]
+  );
+
+  const handleAuthoritativeSwapSeat = useCallback(
+    (userId: string, targetSeat: number) => {
+      const curL = lobbyRef.current;
+      if (!curL || curL.started) return;
+      if (curL.seats.some((s) => s.seatIndex === targetSeat)) return;
+      if (targetSeat < 0 || targetSeat >= curL.maxPlayers) return;
+      const nextSeats = curL.seats.map((s) =>
+        s.userId === userId ? { ...s, seatIndex: targetSeat } : s
+      );
+      broadcastLobby({ ...curL, seats: nextSeats });
+    },
+    [broadcastLobby]
+  );
+
+  const handleAuthoritativeSetColor = useCallback(
+    (userId: string, color: string, skin?: AppearanceSkinId) => {
+      const curL = lobbyRef.current;
+      if (!curL || curL.started) return;
+      const isCustomSkin = Boolean(skin && skin !== 'classic');
+      if (!isCustomSkin) {
+        if (!PLAYER_COLORS.includes(color as (typeof PLAYER_COLORS)[number])) return;
+        if (
+          curL.seats.some(
+            (s) =>
+              s.userId !== userId &&
+              (!s.skin || s.skin === 'classic') &&
+              s.color.toLowerCase() === color.toLowerCase()
+          )
+        ) {
+          return;
+        }
+      }
+      const nextSeats = curL.seats.map((s) =>
+        s.userId === userId ? { ...s, color, skin: skin ?? 'classic' } : s
+      );
+      broadcastLobby({ ...curL, seats: nextSeats });
+    },
+    [broadcastLobby]
+  );
+
+  const handleKick = useCallback(
+    (targetId: string) => {
+      if (!isOwnerRef.current) return;
+      const cur = lobbyRef.current;
+      if (!cur || targetId === myIdRef.current) return;
+
+      const until = Date.now() + KICK_COOLDOWN_MS;
+      const nextLobby: LobbyState = {
+        ...cur,
+        seats: cur.seats.filter((s) => s.userId !== targetId),
+        spectators: cur.spectators.filter((id) => id !== targetId),
+        kickedUntilById: { ...cur.kickedUntilById, [targetId]: until },
+      };
+
+      if (f4tSdk.inFree4Talk) {
+        f4tSdk.sendTo(targetId, { type: 'KICKED', until } satisfies F4TMessagePayload, 'TCP');
+      }
+
+      if (cur.started && gameRef.current) {
+        const res = applyGameAction(gameRef.current, targetId, { type: 'DECLARE_BANKRUPTCY' });
+        broadcastGameState(nextLobby, res.ok ? res.state : gameRef.current);
+      } else {
+        broadcastLobby(nextLobby);
+      }
+      showToast('Player removed (30s rejoin cooldown).');
+    },
+    [broadcastGameState, broadcastLobby, showToast]
+  );
+
+  useEffect(() => {
+    const syncF4T = () => {
+      setInFree4Talk(f4tSdk.inFree4Talk);
+      if (f4tSdk.me?.id) {
+        setMyF4TId(f4tSdk.me.id);
+        myIdRef.current = f4tSdk.me.id;
+      }
+      const nextOwner = f4tSdk.getOwnerId();
+      setOwnerId(nextOwner);
+      const amOwner = f4tSdk.isMeOwner();
+      setIsOwner(amOwner);
+      isOwnerRef.current = amOwner;
+      setDisplayMode(f4tSdk.displayMode);
+      setParticipantCount(Math.max(1, f4tSdk.participants.length));
+
+      if (f4tSdk.inFree4Talk && !amOwner && nextOwner && !lobbyRef.current) {
+        f4tSdk.sendTo(nextOwner, { type: 'REQ_SYNC' } satisfies F4TMessagePayload, 'TCP');
+      }
+    };
+
+    const cleanup = f4tSdk.init(
+      syncF4T,
+      (fromId, raw) => {
+        const msg = raw as F4TMessagePayload;
+        if (!msg || typeof msg !== 'object') return;
+
+        if (isOwnerRef.current) {
+          switch (msg.type) {
+            case 'REQ_SYNC': {
+              const curL = lobbyRef.current;
+              const curG = gameRef.current;
+              if (curL && fromId) {
+                f4tSdk.sendTo(
+                  fromId,
+                  { type: 'STATE_SYNC', lobby: curL, game: curG } satisfies F4TMessagePayload,
+                  'TCP'
+                );
+              }
+              break;
+            }
+            case 'REQ_JOIN':
+              if (fromId) handleAuthoritativeJoin(fromId);
+              break;
+            case 'REQ_LEAVE':
+              if (fromId) handleAuthoritativeLeave(fromId);
+              break;
+            case 'REQ_SWAP_SEAT':
+              if (fromId) handleAuthoritativeSwapSeat(fromId, msg.targetSeat);
+              break;
+            case 'REQ_SET_COLOR':
+              if (fromId) handleAuthoritativeSetColor(fromId, msg.color, msg.skin);
+              break;
+            case 'REQ_ACTION':
+              if (fromId && msg.action) executeAuthoritativeAction(fromId, msg.action);
+              break;
+          }
+        } else {
+          switch (msg.type) {
+            case 'LOBBY_SYNC': {
+              const incoming = msg.lobby;
+              setLobby(incoming);
+              lobbyRef.current = incoming;
+              const amIn =
+                incoming.seats.some((s) => s.userId === myIdRef.current) ||
+                incoming.spectators.includes(myIdRef.current);
+              const kUntil = incoming.kickedUntilById[myIdRef.current] ?? 0;
+              if (kUntil > Date.now() && !amIn) {
+                setKickCooldownUntil(kUntil);
+                setJoiningRoom(false);
+                setScreen('TITLE');
+                setGame(null);
+              } else if (!incoming.started && amIn) {
+                setJoiningRoom(false);
+                setScreen('LOBBY');
+              } else if (!incoming.isOpen) {
+                setJoiningRoom(false);
+                setScreen('TITLE');
+              }
+              break;
+            }
+            case 'STATE_SYNC': {
+              const incomingL = msg.lobby;
+              const incomingG = msg.game;
+              setLobby(incomingL);
+              setGame(incomingG);
+              lobbyRef.current = incomingL;
+              gameRef.current = incomingG;
+              const kUntil = incomingL.kickedUntilById[myIdRef.current] ?? 0;
+              const amIn =
+                incomingL.seats.some((s) => s.userId === myIdRef.current) ||
+                incomingL.spectators.includes(myIdRef.current);
+              if (kUntil > Date.now() && !amIn) {
+                setKickCooldownUntil(kUntil);
+                setJoiningRoom(false);
+                setScreen('TITLE');
+                setGame(null);
+              } else if (incomingL.started && incomingG && amIn) {
+                setJoiningRoom(false);
+                setShowSettingsModal(false);
+                setShowMapPickerModal(false);
+                setScreen('GAME');
+              } else if (incomingL.isOpen && !incomingL.started && amIn) {
+                setJoiningRoom(false);
+                setScreen('LOBBY');
+              } else if (!incomingL.isOpen) {
+                setJoiningRoom(false);
+                setScreen('TITLE');
+              }
+              break;
+            }
+            case 'EVENT_BANNER':
+              showBanner(msg.banner);
+              break;
+            case 'KICKED': {
+              setKickCooldownUntil(msg.until);
+              setJoiningRoom(false);
+              setScreen('TITLE');
+              setGame(null);
+              showToast('You were removed from the room (30s cooldown).');
+              break;
+            }
+            case 'RETURN_TO_TITLE': {
+              setJoiningRoom(false);
+              setScreen('TITLE');
+              setGame(null);
+              setLobby(null);
+              lobbyRef.current = null;
+              gameRef.current = null;
+              break;
+            }
+          }
+        }
+      },
+      (participants) => {
+        // Owner proactively pushes current lobby/game state to anyone newly joining the room
+        if (isOwnerRef.current && lobbyRef.current) {
+          const prev = knownParticipantIdsRef.current;
+          for (const p of participants) {
+            if (p.id !== myIdRef.current && !prev.has(p.id)) {
+              f4tSdk.sendTo(
+                p.id,
+                {
+                  type: 'STATE_SYNC',
+                  lobby: lobbyRef.current,
+                  game: gameRef.current,
+                } satisfies F4TMessagePayload,
+                'TCP'
+              );
+            }
+          }
+        }
+        knownParticipantIdsRef.current = new Set(participants.map((p) => p.id));
+      }
+    );
+
+    return cleanup;
+  }, [
+    executeAuthoritativeAction,
+    handleAuthoritativeJoin,
+    handleAuthoritativeLeave,
+    handleAuthoritativeSetColor,
+    handleAuthoritativeSwapSeat,
+    showBanner,
+    showToast,
+  ]);
+
+  // Gentle REQ_SYNC retry while a Free4Talk Guest is waiting for the Owner's lobby
+  useEffect(() => {
+    if (!inFree4Talk || isOwner || !ownerId || lobby) return;
+    const t = window.setInterval(() => {
+      f4tSdk.sendTo(ownerId, { type: 'REQ_SYNC' } satisfies F4TMessagePayload, 'TCP');
+    }, 2500);
+    return () => clearInterval(t);
+  }, [inFree4Talk, isOwner, ownerId, lobby]);
+
+  useEffect(() => {
+    if (kickCooldownUntil <= Date.now()) return;
+    const t = window.setInterval(() => {
+      const now = Date.now();
+      setNowTick(now);
+      if (now >= kickCooldownUntil) setKickCooldownUntil(0);
+    }, 500);
+    return () => clearInterval(t);
+  }, [kickCooldownUntil]);
+
+  // Bot turn runner
+  useEffect(() => {
+    if (!game || game.phase === 'GAME_OVER') return;
+    if (inFree4Talk && !isOwner) return;
+
+    const next = getNextBotMove(game);
+    if (!next) return;
+
+    const delay =
+      next.action.type === 'ROLL_DICE'
+        ? 850
+        : next.action.type === 'AUCTION_BID' || next.action.type === 'AUCTION_PASS'
+          ? 650
+          : 560;
+    const timer = window.setTimeout(() => executeAuthoritativeAction(next.botId, next.action), delay);
+    return () => clearTimeout(timer);
+  }, [game, inFree4Talk, isOwner, executeAuthoritativeAction]);
+
+  // Track floating cash deltas (-200 / +200) under player cash in roster
+  useEffect(() => {
+    if (!game) {
+      prevCashRef.current = {};
+      setCashDeltas({});
+      return;
+    }
+    const nextPrev: Record<string, number> = {};
+    const changed: Record<string, { amount: number; key: number }> = {};
+
+    for (const p of game.players) {
+      nextPrev[p.id] = p.cash;
+      const before = prevCashRef.current[p.id];
+      if (before !== undefined && before !== p.cash) {
+        const diff = p.cash - before;
+        changed[p.id] = { amount: diff, key: ++deltaSeqRef.current };
+        if (deltaTimersRef.current[p.id]) {
+          window.clearTimeout(deltaTimersRef.current[p.id]);
+        }
+        deltaTimersRef.current[p.id] = window.setTimeout(() => {
+          setCashDeltas((prev) => {
+            if (!prev[p.id]) return prev;
+            const copy = { ...prev };
+            delete copy[p.id];
+            return copy;
+          });
+        }, 3200);
+      }
+    }
+    prevCashRef.current = nextPrev;
+    if (Object.keys(changed).length > 0) {
+      setCashDeltas((prev) => ({ ...prev, ...changed }));
+    }
+  }, [game]);
+
+  // Play gentle turn-start chime & incoming trade chime
+  useEffect(() => {
+    if (!game || game.phase === 'GAME_OVER') {
+      prevTurnIdRef.current = null;
+      prevTradeIdRef.current = null;
+      return;
+    }
+    const curId = game.players[game.currentPlayerIndex]?.id ?? null;
+    if (prevTurnIdRef.current && prevTurnIdRef.current !== curId && curId === myId) {
+      playSound('turn');
+    }
+    prevTurnIdRef.current = curId;
+
+    const tradeId = game.tradeOffer?.id ?? null;
+    if (tradeId && tradeId !== prevTradeIdRef.current && game.tradeOffer?.toId === myId) {
+      playSound('trade');
+    }
+    prevTradeIdRef.current = tradeId;
+  }, [game, myId]);
+
+  // Auction countdown auto-finalize on authoritative host
+  useEffect(() => {
+    if (!game || game.phase !== 'AUCTION' || !game.auction) return;
+    if (inFree4Talk && !isOwner) return;
+
+    const remaining = Math.max(0, game.auction.endsAt - Date.now());
+    const timer = window.setTimeout(() => {
+      const latest = gameRef.current;
+      if (
+        !latest ||
+        latest.phase !== 'AUCTION' ||
+        !latest.auction ||
+        latest.auction.endsAt > Date.now() + 200
+      ) {
+        return;
+      }
+      executeAuthoritativeAction(myIdRef.current, { type: 'AUCTION_FINALIZE' });
+    }, remaining + 150);
+
+    return () => clearTimeout(timer);
+  }, [game?.phase, game?.auction?.endsAt, game?.auction?.spaceIndex, inFree4Talk, isOwner, executeAuthoritativeAction]);
+
+  // Turn timer timeout removal on authoritative host (prevents stalled games)
+  useEffect(() => {
+    if (!game || game.phase === 'GAME_OVER' || game.phase === 'AUCTION') return;
+    if (inFree4Talk && !isOwner) return;
+    const current = getCurrentPlayer(game);
+    if (current.isBot || current.bankrupt) return;
+
+    const remaining = Math.max(0, game.turnDeadline - Date.now());
+    const timer = window.setTimeout(() => {
+      const latest = gameRef.current;
+      if (
+        !latest ||
+        latest.phase === 'GAME_OVER' ||
+        latest.phase === 'AUCTION' ||
+        latest.turnDeadline > Date.now() + 200
+      ) {
+        return;
+      }
+      const cur = getCurrentPlayer(latest);
+      if (cur.isBot || cur.bankrupt) return;
+      executeAuthoritativeAction(myIdRef.current, { type: 'PLAYER_TIMEOUT', playerId: cur.id });
+    }, remaining + 250);
+
+    return () => clearTimeout(timer);
+  }, [game, inFree4Talk, isOwner, executeAuthoritativeAction]);
+
+  const handleCreateRoom = () => {
+    if (inFree4Talk && !isOwner) return;
+    const newLobby = makeEmptyLobby(
+      myId,
+      soloSettings.maxPlayers,
+      soloSettings,
+      myColorRef.current,
+      mySkinRef.current
+    );
+    broadcastLobby(newLobby);
+    setScreen('LOBBY');
+  };
+
+  const handleJoinRoom = () => {
+    if (kickCooldownUntil > Date.now()) return;
+    if (inFree4Talk && !isOwner && ownerId) {
+      setJoiningRoom(true);
+      f4tSdk.sendTo(ownerId, { type: 'REQ_JOIN' } satisfies F4TMessagePayload, 'TCP');
+      window.setTimeout(() => setJoiningRoom(false), 1800);
+    }
+  };
+
+  const handleSwapSeat = (targetSeat: number) => {
+    if (inFree4Talk && !isOwner && ownerId) {
+      f4tSdk.sendTo(ownerId, { type: 'REQ_SWAP_SEAT', targetSeat } satisfies F4TMessagePayload, 'TCP');
+    } else {
+      handleAuthoritativeSwapSeat(myId, targetSeat);
+    }
+  };
+
+  const handleSelectColorInLobby = (color: string, skin: AppearanceSkinId = 'classic') => {
+    setMyColor(color);
+    setMySkin(skin);
+    myColorRef.current = color;
+    mySkinRef.current = skin;
+    if (inFree4Talk && !isOwner && ownerId) {
+      f4tSdk.sendTo(
+        ownerId,
+        { type: 'REQ_SET_COLOR', color, skin } satisfies F4TMessagePayload,
+        'TCP'
+      );
+    } else {
+      handleAuthoritativeSetColor(myId, color, skin);
+    }
+  };
+
+  const launchSoloGame = (chosenColor: string, chosenSkin: AppearanceSkinId = 'classic') => {
+    const taken = new Set<string>([chosenColor.toLowerCase()]);
+    const seats: LobbySeat[] = [
+      {
+        seatIndex: 0,
+        userId: myId,
+        isBot: false,
+        color: chosenColor,
+        skin: chosenSkin,
+        tokenShape: TOKEN_SHAPES[0],
+      },
+    ];
+    const botTotal = Math.max(1, Math.min(7, soloBotCount - 1));
+    for (let i = 1; i <= botTotal; i++) {
+      const botColor = pickUnusedColor(taken, i);
+      taken.add(botColor.toLowerCase());
+      seats.push({
+        seatIndex: i,
+        userId: `bot-${i}`,
+        isBot: true,
+        color: botColor,
+        tokenShape: TOKEN_SHAPES[i % TOKEN_SHAPES.length],
+      });
+    }
+    const soloNames: Record<string, string> = { [myId]: 'You' };
+    for (let i = 1; i <= botTotal; i++) soloNames[`bot-${i}`] = `Bot ${i}`;
+
+    const soloLobby: LobbyState = {
+      isOpen: true,
+      hostId: myId,
+      maxPlayers: seats.length,
+      fillWithBots: true,
+      settings: soloSettings,
+      seats,
+      spectators: [],
+      kickedUntilById: {},
+      started: true,
+    };
+    const nextGame = createInitialGameState(seats, soloNames, soloSettings);
+    setLobby(soloLobby);
+    setGame(nextGame);
+    lobbyRef.current = soloLobby;
+    gameRef.current = nextGame;
+    prevCashRef.current = {};
+    setCashDeltas({});
+    setDismissedTimeout(false);
+    setShowAppearancePicker(false);
+    setScreen('GAME');
+    playSound('buy');
+  };
+
+  const handleStartLobbyMatch = () => {
+    if (!lobby || (inFree4Talk && !isOwner)) return;
+    const seats = [...lobby.seats];
+    const taken = new Set<string>(seats.map((s) => s.color.toLowerCase()));
+    if (lobby.fillWithBots) {
+      for (let i = 0; i < lobby.maxPlayers; i++) {
+        if (!seats.some((s) => s.seatIndex === i)) {
+          const botColor = pickUnusedColor(taken, i);
+          taken.add(botColor.toLowerCase());
+          seats.push({
+            seatIndex: i,
+            userId: `bot-seat-${i}`,
+            isBot: true,
+            color: botColor,
+            tokenShape: TOKEN_SHAPES[i % TOKEN_SHAPES.length],
+          });
+        }
+      }
+    }
+    if (seats.length < 2) {
+      showToast('Need at least 2 players or enable Allow bots to join.');
+      return;
+    }
+
+    const nextLobby: LobbyState = { ...lobby, started: true };
+    const nextGame = createInitialGameState(seats, undefined, lobby.settings);
+    broadcastGameState(nextLobby, nextGame);
+    setScreen('GAME');
+    playSound('buy');
+  };
+
+  const handleLeaveToTitle = () => {
+    if (inFree4Talk) {
+      if (isOwner) {
+        f4tSdk.broadcast({ type: 'RETURN_TO_TITLE' } satisfies F4TMessagePayload, 'TCP');
+        setLobby(null);
+        setGame(null);
+        lobbyRef.current = null;
+        gameRef.current = null;
+      } else if (ownerId) {
+        f4tSdk.sendTo(ownerId, { type: 'REQ_LEAVE' } satisfies F4TMessagePayload, 'TCP');
+      }
+    } else {
+      setLobby(null);
+      setGame(null);
+    }
+    setSelectedSpace(null);
+    setShowTradeModal(false);
+    setConfirmResign(false);
+    setShowMobileDeeds(false);
+    setDismissedTimeout(false);
+    prevCashRef.current = {};
+    setCashDeltas({});
+    setScreen('TITLE');
+  };
+
+  const handlePlayAgain = () => {
+    if (!lobby || (inFree4Talk && !isOwner)) return;
+    const nextGame = createInitialGameState(
+      game?.players.map((p) => ({
+        seatIndex: p.seatIndex,
+        userId: p.id,
+        isBot: p.isBot,
+        color: p.color,
+        skin: p.skin,
+        tokenShape: p.tokenShape,
+      })) ?? lobby.seats,
+      inFree4Talk ? undefined : Object.fromEntries((game?.players ?? []).map((p) => [p.id, p.name])),
+      game?.settings ?? lobby.settings
+    );
+    prevCashRef.current = {};
+    setCashDeltas({});
+    setDismissedTimeout(false);
+    broadcastGameState({ ...lobby, started: true }, nextGame);
+    playSound('buy');
+  };
+
+  const toggleSound = () => {
+    const next = !muted;
+    setMuted(next);
+    setSoundMuted(next);
+  };
+
+  const kickRemainingSec = Math.max(0, Math.ceil((kickCooldownUntil - nowTick) / 1000));
+  const isSpectator = useMemo(() => {
+    if (!game) return false;
+    return !game.players.some((p) => p.id === myId);
+  }, [game, myId]);
+
+  const myPlayer = game ? getPlayerById(game, myId) : undefined;
+  const currentPlayer = game ? getCurrentPlayer(game) : undefined;
+  const myOwnedSpaces = useMemo(() => {
+    if (!game || !myPlayer) return [];
+    return getBoardSpaces(game.settings.boardMap).filter(
+      (s) => game.properties[s.index]?.ownerId === myPlayer.id
+    );
+  }, [game, myPlayer]);
+
+  const isWorldMap = isAirportMap(game?.settings.boardMap ?? soloSettings.boardMap);
+  const takenLobbyColors = useMemo(
+    () =>
+      (lobby?.seats ?? [])
+        .filter((s) => s.userId !== myId && (!s.skin || s.skin === 'classic'))
+        .map((s) => s.color),
+    [lobby, myId]
+  );
+
+  const previewGameState = useMemo(() => {
+    if (!previewMapId) return null;
+    return createInitialGameState(
+      [
+        {
+          seatIndex: 0,
+          userId: 'preview',
+          isBot: true,
+          color: PLAYER_COLORS[2],
+          tokenShape: TOKEN_SHAPES[0],
+        },
+      ],
+      { preview: 'Preview' },
+      { ...soloSettings, boardMap: previewMapId }
+    );
+  }, [previewMapId, soloSettings]);
+
+  // Free4Talk MINIMIZED Mode
+  if (inFree4Talk && displayMode === 'MINIMIZED') {
+    return (
+      <div className="safe-pad rich-canvas flex h-[100dvh] w-full items-center justify-between gap-3 px-3 text-[#f5f2ff]">
+        <div className="flex min-w-0 items-center gap-2">
+          <img src="./icon.png" alt="Monopoly Game" className="h-7 w-7 rounded-md border border-[#7c5cff]/60" />
+          <div className="min-w-0">
+            <div className="truncate text-xs font-black tracking-wide text-[#a78bfa] uppercase">
+              Monopoly Game
+            </div>
+            {currentPlayer ? (
+              <div className="font-f4t flex items-center gap-1 text-[11px] leading-[15px] text-[#d1c9e6]">
+                <F4TName
+                  userId={currentPlayer.id}
+                  isBot={currentPlayer.isBot}
+                  fallbackName={currentPlayer.name}
+                  inFree4Talk={inFree4Talk}
+                  width={76}
+                  height={15}
+                  fontSize={11}
+                  fontWeight={700}
+                  color="#ffffff"
+                />
+                <span>turn</span>
+              </div>
+            ) : (
+              <div className="text-[11px] text-[#9489b3]">Ready</div>
+            )}
+          </div>
+        </div>
+        {myPlayer && (
+          <div className="tabular-nums shrink-0 text-sm font-black text-[#a78bfa]">
+            ${myPlayer.cash}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="safe-pad rich-canvas relative flex h-[100dvh] w-full flex-col overflow-hidden text-[#f5f2ff]">
+      {/* Pure translate floating banner (sharp next to F4TName iframe!) */}
+      {banner && (
+        <div
+          key={banner.seq}
+          className="animate-f4t-banner font-f4t pointer-events-none fixed top-[15%] left-1/2 z-[60] flex max-w-[94vw] items-center gap-1.5 rounded-xl border border-[#7c5cff]/75 bg-[#1e1633] px-4 py-2 text-[13px] font-bold leading-[18px] text-[#f5f2ff] shadow-2xl sm:top-[19%]"
+        >
+          {banner.actorId && (
+            <F4TName
+              userId={banner.actorId}
+              isBot={banner.actorIsBot}
+              fallbackName={banner.actorName ?? 'Player'}
+              inFree4Talk={inFree4Talk}
+              width={86}
+              height={18}
+              fontSize={13}
+              fontWeight={700}
+              color="#a78bfa"
+              textAlign="right"
+            />
+          )}
+          <span className="inline-flex h-[18px] shrink-0 items-center leading-[18px] text-[#f5f2ff]">
+            {banner.suffix}
+          </span>
+        </div>
+      )}
+
+      {/* Subtle Toast */}
+      {toast && (
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-[70] -translate-x-1/2 rounded-xl border border-[#564285] bg-[#1b132d] px-4 py-2 text-xs font-bold text-[#f5f2ff] shadow-2xl">
+          {toast}
+        </div>
+      )}
+
+      {/* ========== SIMPLE, CLEAN TITLE SCREEN ========== */}
+      {screen === 'TITLE' && (() => {
+        const activeMap =
+          BOARD_MAPS.find((m) => m.id === soloSettings.boardMap) ?? BOARD_MAPS[0];
+        const isRoomTab = inFree4Talk && isOwner && titleTab === 'FRIENDS';
+        const playerCountValue = isRoomTab ? soloSettings.maxPlayers : soloBotCount;
+        const gameplayRuleValues = [
+          soloSettings.doubleRentFullSet,
+          soloSettings.freeParkingJackpot,
+          soloSettings.auctionsEnabled,
+          soloSettings.noRentInJail,
+          soloSettings.mortgageEnabled,
+          soloSettings.evenBuilding,
+          soloSettings.randomizeOrder,
+          soloSettings.incomeTaxChoice,
+          soloSettings.doubleOnGo,
+        ];
+        const enabledRulesCount = gameplayRuleValues.filter(Boolean).length;
+        const quickTags: string[] = [
+          `$${soloSettings.startingCash}`,
+          enabledRulesCount === gameplayRuleValues.length
+            ? 'All rules on'
+            : `${enabledRulesCount}/${gameplayRuleValues.length} rules`,
+        ];
+        if (isRoomTab && soloSettings.privateRoom) quickTags.push('Private');
+
+        return (
+          <div className="scroll-thin relative flex flex-1 flex-col items-center justify-center overflow-y-auto p-3 sm:p-5">
+            <div className="w-full max-w-[400px] rounded-2xl border border-[#34274f] bg-[#1a1329]/95 p-5 shadow-[0_24px_70px_rgba(0,0,0,0.65)] sm:p-6">
+              {/* Brand Header */}
+              <div className="flex flex-col items-center text-center">
+                <div className="monopoly-logo-banner rounded-xl px-5 py-2 text-[22px] font-black tracking-[0.09em] text-white uppercase sm:px-6 sm:text-[26px]">
+                  MONOPOLY GAME
+                </div>
+                <div className="mt-2.5 flex items-center gap-2.5">
+                  <DieFace value={5} size={22} />
+                  <span className="text-xs font-semibold text-[#c5bde0]">
+                    {inFree4Talk ? `Voice Room · ${participantCount} online` : '2–8 Players · Fast & Official'}
+                  </span>
+                  <DieFace value={6} size={22} />
+                </div>
+              </div>
+
+              {/* Free4Talk GUEST View */}
+              {inFree4Talk && !isOwner ? (
+                <div className="mt-5">
+                  {lobby && lobby.isOpen ? (() => {
+                    const guestMap =
+                      BOARD_MAPS.find((m) => m.id === lobby.settings.boardMap) ?? BOARD_MAPS[0];
+                    const guestRuleValues = [
+                      lobby.settings.doubleRentFullSet,
+                      lobby.settings.freeParkingJackpot,
+                      lobby.settings.auctionsEnabled,
+                      lobby.settings.noRentInJail,
+                      lobby.settings.mortgageEnabled,
+                      lobby.settings.evenBuilding,
+                      lobby.settings.randomizeOrder,
+                      lobby.settings.incomeTaxChoice,
+                      lobby.settings.doubleOnGo,
+                    ];
+                    const guestRulesOn = guestRuleValues.filter(Boolean).length;
+                    const guestTags = [
+                      `$${lobby.settings.startingCash}`,
+                      guestRulesOn === guestRuleValues.length
+                        ? 'All rules on'
+                        : `${guestRulesOn}/${guestRuleValues.length} rules`,
+                    ];
+                    if (lobby.settings.privateRoom) guestTags.push('Private');
+
+                    return (
+                      <div className="space-y-2.5">
+                        <div className="rounded-xl border border-[#4f3d7a] bg-[#211834] px-3.5 py-3 text-center">
+                          <div className="font-f4t flex items-center justify-center gap-1.5 text-[14px] leading-[20px]">
+                            <span className="inline-flex h-[20px] items-center leading-[20px] text-[#c5bde0]">
+                              Hosted by
+                            </span>
+                            <F4TName
+                              userId={lobby.hostId}
+                              fallbackName="Owner"
+                              inFree4Talk={inFree4Talk}
+                              width={112}
+                              height={20}
+                              fontSize={14}
+                              fontWeight={700}
+                              color="#a78bfa"
+                            />
+                          </div>
+                          <div className="tabular-nums mt-1 text-[11.5px] font-semibold text-[#b7adc9]">
+                            {lobby.seats.length}/{lobby.maxPlayers} players seated
+                            {lobby.fillWithBots ? ' · Bots fill' : ''}
+                            {lobby.started ? ' · In progress' : ''}
+                          </div>
+                        </div>
+
+                        {/* Read-only Map Row */}
+                        <div className="flex items-center gap-3 rounded-xl border border-[#34274f] bg-[#211834] p-2.5">
+                          <BoardMapMiniIcon mapId={guestMap.id} size={46} />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[10px] font-semibold tracking-wider text-[#9489b3] uppercase">
+                              Map
+                            </div>
+                            <div className="truncate text-sm font-bold text-white">
+                              {guestMap.label}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewMapId(guestMap.id)}
+                            className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#3e315c] bg-[#1a1329] px-2.5 text-[11px] font-bold text-[#c4b5fd] transition hover:border-[#7c5cff] hover:text-white"
+                            aria-label="Preview map"
+                          >
+                            <Eye size={14} />
+                            Preview
+                          </button>
+                        </div>
+
+                        {/* Read-only Teams Mode Row */}
+                        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#34274f] bg-[#211834] px-3.5 py-2.5">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329]">
+                              <Snowflake size={13} className="text-[#60a5fa]" />
+                              <Flame size={13} className="-ml-0.5 text-[#fb923c]" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold text-[#f5f2ff]">
+                                Teams Mode
+                              </div>
+                              <div className="truncate text-[10.5px] text-[#9489b3]">
+                                Blue Ice vs Orange Fire · $0 rent
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-bold ${
+                              lobby.settings.teamsMode
+                                ? 'bg-[#6b4eff]/30 text-[#d8cfff]'
+                                : 'bg-[#1a1329] text-[#9489b3]'
+                            }`}
+                          >
+                            {lobby.settings.teamsMode ? 'On' : 'Off'}
+                          </span>
+                        </div>
+
+                        {/* Read-only Game Settings Row */}
+                        <button
+                          type="button"
+                          onClick={() => setShowSettingsModal(true)}
+                          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#211834] px-3.5 text-left transition hover:border-[#6b4eff]/75"
+                        >
+                          <span className="flex min-w-0 items-center gap-2 text-xs font-bold text-[#e6e0ff]">
+                            <Settings2 size={15} className="shrink-0 text-[#a78bfa]" />
+                            <span className="truncate">Game settings</span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-[#9489b3]">
+                            <span className="max-w-[140px] truncate">{guestTags.join(' · ')}</span>
+                            <ChevronRight size={13} />
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={kickRemainingSec > 0 || lobby.settings.privateRoom || joiningRoom}
+                          onClick={handleJoinRoom}
+                          className="btn-violet mt-1 min-h-[46px] w-full rounded-xl px-4 text-sm font-bold disabled:opacity-45"
+                        >
+                          {kickRemainingSec > 0
+                            ? `Removed · Wait ${kickRemainingSec}s`
+                            : lobby.settings.privateRoom
+                              ? 'Private Room (Locked)'
+                              : joiningRoom
+                                ? 'Joining…'
+                                : lobby.started
+                                  ? 'Watch Match'
+                                  : 'Join Room'}
+                        </button>
+                      </div>
+                    );
+                  })() : (
+                    <div className="rounded-xl border border-[#34274f] bg-[#211834] p-5 text-center">
+                      <Users size={28} className="mx-auto text-[#a78bfa]" />
+                      <div className="mt-2.5 text-sm font-bold text-[#f5f2ff]">
+                        Waiting for host…
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-[#9489b3]">
+                        The room owner will open the lobby shortly. You&apos;ll join right here automatically.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {/* Owner Mode Switch inside Free4Talk */}
+                  {inFree4Talk && (
+                    <div className="flex gap-1 rounded-xl bg-[#130d20] p-1">
+                      <button
+                        type="button"
+                        onClick={() => setTitleTab('FRIENDS')}
+                        className={`min-h-[40px] flex-1 rounded-lg text-xs font-bold transition ${
+                          titleTab === 'FRIENDS'
+                            ? 'bg-[#6b4eff] text-white shadow'
+                            : 'text-[#9489b3] hover:text-white'
+                        }`}
+                      >
+                        Room Game
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTitleTab('SOLO')}
+                        className={`min-h-[40px] flex-1 rounded-lg text-xs font-bold transition ${
+                          titleTab === 'SOLO'
+                            ? 'bg-[#6b4eff] text-white shadow'
+                            : 'text-[#9489b3] hover:text-white'
+                        }`}
+                      >
+                        Solo vs Bots
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Clean Map Card */}
+                  <div className="flex items-center gap-3 rounded-xl border border-[#34274f] bg-[#211834] p-2.5">
+                    <BoardMapMiniIcon mapId={activeMap.id} size={52} />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[10.5px] font-semibold tracking-wider text-[#9489b3] uppercase">
+                        Map
+                      </div>
+                      <div className="truncate text-sm font-bold text-white">{activeMap.label}</div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMapId(activeMap.id)}
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329] text-[#c4b5fd] transition hover:border-[#7c5cff] hover:text-white"
+                        aria-label="Preview map"
+                        title="Preview map"
+                      >
+                        <Eye size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowMapPickerModal(true)}
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#46366c] bg-[#2a1f45] px-3 text-xs font-bold text-[#f5f2ff] transition hover:border-[#7c5cff]"
+                      >
+                        Change
+                        <ChevronRight size={13} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Clean Players Selector */}
+                  <div className="rounded-xl border border-[#34274f] bg-[#211834] p-3">
+                    <div className="mb-2 flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[#d1c9e6]">Players</span>
+                      <span className="tabular-nums font-bold text-[#a78bfa]">
+                        {isRoomTab
+                          ? `Up to ${playerCountValue}`
+                          : `You + ${playerCountValue - 1} ${playerCountValue - 1 === 1 ? 'bot' : 'bots'}`}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-7 gap-1.5">
+                      {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => {
+                            if (isRoomTab) {
+                              setSoloSettings((prev) => ({ ...prev, maxPlayers: n }));
+                            } else {
+                              setSoloBotCount(n);
+                            }
+                          }}
+                          className={`tabular-nums min-h-[40px] rounded-lg border text-xs font-bold transition ${
+                            playerCountValue === n
+                              ? 'border-[#8e75ff] bg-[#6b4eff] text-white'
+                              : 'border-[#3a2d57] bg-[#1a1329] text-[#d1c9e6] hover:border-[#6b4eff]'
+                          }`}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Teams Mode Toggle (outside Settings) */}
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#34274f] bg-[#211834] px-3.5 py-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329]">
+                        <Snowflake size={13} className="text-[#60a5fa]" />
+                        <Flame size={13} className="-ml-0.5 text-[#fb923c]" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold text-[#f5f2ff]">Teams Mode</div>
+                        <div className="truncate text-[10.5px] text-[#9489b3]">
+                          Blue Ice vs Orange Fire · $0 rent
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={soloSettings.teamsMode}
+                      aria-label="Teams Mode"
+                      onClick={() =>
+                        setSoloSettings((prev) => ({ ...prev, teamsMode: !prev.teamsMode }))
+                      }
+                      className={`relative inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                        soloSettings.teamsMode
+                          ? 'border-[#7d62ff] bg-[#6b4eff]'
+                          : 'border-[#3a2f56] bg-[#362c4f]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-sm transition-transform ${
+                          soloSettings.teamsMode ? 'translate-x-[23px]' : 'translate-x-[3px]'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {/* Compact Settings Trigger */}
+                  <button
+                    type="button"
+                    onClick={() => setShowSettingsModal(true)}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#211834] px-3.5 text-left transition hover:border-[#6b4eff]/75"
+                  >
+                    <span className="flex min-w-0 items-center gap-2 text-xs font-bold text-[#e6e0ff]">
+                      <Settings2 size={15} className="shrink-0 text-[#a78bfa]" />
+                      <span className="truncate">Game settings</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-[#9489b3]">
+                      <span className="max-w-[140px] truncate">{quickTags.join(' · ')}</span>
+                      <ChevronRight size={13} />
+                    </span>
+                  </button>
+
+                  {/* Primary Action Button */}
+                  {isRoomTab ? (
+                    <button
+                      type="button"
+                      onClick={handleCreateRoom}
+                      className="btn-violet inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold"
+                    >
+                      <Plus size={18} strokeWidth={2.5} />
+                      Create Room
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppearanceMode('SOLO_START');
+                        setShowAppearancePicker(true);
+                      }}
+                      className="btn-violet inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold"
+                    >
+                      <Play size={17} strokeWidth={2.5} />
+                      Play Now
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Minimal Footer */}
+              <div className="mt-4 flex items-center justify-between border-t border-[#2f2347] pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowRules(true)}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#c5bde0] hover:text-white"
+                >
+                  <BookOpen size={14} />
+                  Rules
+                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowSoundStudio(true)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#c4b5fd] hover:text-white"
+                  >
+                    <SlidersHorizontal size={14} />
+                    Sounds
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleSound}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#c5bde0] hover:text-white"
+                    aria-label={muted ? 'Unmute' : 'Mute'}
+                  >
+                    {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                    {muted ? 'Off' : 'On'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ========== CLEAN LOBBY SCREEN ========== */}
+      {screen === 'LOBBY' && lobby && (() => {
+        const lobbyMap =
+          BOARD_MAPS.find((m) => m.id === lobby.settings.boardMap) ?? BOARD_MAPS[0];
+        return (
+          <div className="flex flex-1 flex-col items-center justify-center p-3 sm:p-4">
+            <div className="scroll-thin max-h-[88dvh] w-full max-w-[520px] overflow-y-auto rounded-2xl border border-[#34274f] bg-[#1a1329] p-4 shadow-2xl sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2f2347] pb-3">
+                <div className="font-f4t flex min-w-0 items-center gap-2 text-[14px] leading-[20px] font-bold">
+                  <span className="monopoly-logo-banner rounded-md px-2 py-0.5 text-[10px] font-black tracking-[0.08em] text-white uppercase">
+                    Monopoly Game
+                  </span>
+                  <span className="inline-flex h-[20px] items-center leading-[20px] text-[#9489b3]">
+                    by
+                  </span>
+                  <F4TName
+                    userId={lobby.hostId}
+                    fallbackName="Owner"
+                    inFree4Talk={inFree4Talk}
+                    width={98}
+                    height={20}
+                    fontSize={14}
+                    fontWeight={700}
+                    color="#f5f2ff"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {lobby.seats.some((s) => s.userId === myId) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppearanceMode('LOBBY_PICK');
+                        setShowAppearancePicker(true);
+                      }}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#3e315c] bg-[#251b3a] px-2.5 text-xs font-bold text-[#e6e0ff] hover:border-[#7c5cff]"
+                    >
+                      <Palette size={13} />
+                      Color
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleLeaveToTitle}
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#3e315c] bg-[#251b3a] px-2.5 text-xs font-bold text-[#c5bde0] hover:text-white"
+                  >
+                    <LogOut size={13} />
+                    Leave
+                  </button>
+                </div>
+              </div>
+
+              {/* Compact Map + Rules Bar */}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#221936] px-3 py-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <BoardMapMiniIcon mapId={lobbyMap.id} size={36} />
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-bold text-white">{lobbyMap.label}</div>
+                    <div className="tabular-nums text-[10.5px] text-[#9489b3]">
+                      {lobby.seats.length}/{lobby.maxPlayers} seated · ${lobby.settings.startingCash}
+                      {lobby.fillWithBots ? ' · Bots fill' : ''}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMapId(lobbyMap.id)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329] text-[#c4b5fd] hover:border-[#7c5cff]"
+                    aria-label="Preview map"
+                  >
+                    <Eye size={14} />
+                  </button>
+                  {isOwner && (
+                    <button
+                      type="button"
+                      onClick={() => setShowMapPickerModal(true)}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#46366c] bg-[#2a1f45] px-2.5 text-[11px] font-bold text-[#f5f2ff] hover:border-[#7c5cff]"
+                    >
+                      Map
+                      <ChevronRight size={12} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowSettingsModal(true)}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#46366c] bg-[#2a1f45] px-2.5 text-[11px] font-bold text-[#f5f2ff] hover:border-[#7c5cff]"
+                  >
+                    <Settings2 size={13} />
+                    Settings
+                  </button>
+                </div>
+              </div>
+
+              {/* Teams Mode Bar in Lobby */}
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#221936] px-3 py-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="inline-flex items-center gap-0.5">
+                    <Snowflake size={13} className="text-[#60a5fa]" />
+                    <Flame size={13} className="text-[#fb923c]" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-bold text-white">Teams Mode</div>
+                    <div className="truncate text-[10.5px] text-[#9489b3]">
+                      Blue Ice vs Orange Fire · $0 rent
+                    </div>
+                  </div>
+                </div>
+                {isOwner ? (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={lobby.settings.teamsMode}
+                    aria-label="Teams Mode"
+                    onClick={() =>
+                      broadcastLobby({
+                        ...lobby,
+                        settings: { ...lobby.settings, teamsMode: !lobby.settings.teamsMode },
+                      })
+                    }
+                    className={`relative inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                      lobby.settings.teamsMode
+                        ? 'border-[#7d62ff] bg-[#6b4eff]'
+                        : 'border-[#3a2f56] bg-[#362c4f]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-sm transition-transform ${
+                        lobby.settings.teamsMode ? 'translate-x-[23px]' : 'translate-x-[3px]'
+                      }`}
+                    />
+                  </button>
+                ) : (
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
+                      lobby.settings.teamsMode
+                        ? 'bg-[#6b4eff]/30 text-[#d8cfff]'
+                        : 'bg-[#1a1329] text-[#9489b3]'
+                    }`}
+                  >
+                    {lobby.settings.teamsMode ? 'On' : 'Off'}
+                  </span>
+                )}
+              </div>
+
+              {/* Seated Players */}
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {Array.from({ length: lobby.maxPlayers }).map((_, seatIdx) => {
+                  const seated = lobby.seats.find((s) => s.seatIndex === seatIdx);
+                  const mySeated = lobby.seats.some((s) => s.userId === myId);
+                  return (
+                    <div
+                      key={seatIdx}
+                      className="flex min-h-[50px] min-w-0 items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#221936] px-3 py-2"
+                    >
+                      {seated ? (
+                        <>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <F4TAvatar
+                              userId={seated.userId}
+                              isBot={seated.isBot}
+                              color={seated.color}
+                              skin={seated.skin}
+                              label={`P${seatIdx + 1}`}
+                              size={28}
+                              inFree4Talk={inFree4Talk}
+                            />
+                            <F4TName
+                              userId={seated.userId}
+                              isBot={seated.isBot}
+                              fallbackName={seated.isBot ? `Bot ${seatIdx + 1}` : `Player ${seatIdx + 1}`}
+                              inFree4Talk={inFree4Talk}
+                              width={102}
+                              height={18}
+                              fontSize={13}
+                              fontWeight={700}
+                              color="#f5f2ff"
+                            />
+                            {seated.userId === lobby.hostId && (
+                              <Crown size={13} className="shrink-0 text-[#eab308]" />
+                            )}
+                          </div>
+                          {isOwner && seated.userId !== myId && (
+                            <button
+                              type="button"
+                              onClick={() => handleKick(seated.userId)}
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#ef4444]/40 bg-[#ef4444]/15 text-[#fecaca] hover:bg-[#ef4444]/30"
+                              title="Kick player (30s cooldown)"
+                              aria-label="Kick player"
+                            >
+                              <UserMinus size={13} />
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <div className="flex w-full items-center justify-between text-xs text-[#9489b3]">
+                          <span>
+                            Seat {seatIdx + 1} · {lobby.fillWithBots ? 'Bot' : 'Open'}
+                          </span>
+                          {mySeated ? (
+                            <button
+                              type="button"
+                              onClick={() => handleSwapSeat(seatIdx)}
+                              className="min-h-[30px] rounded-md border border-[#45356a] bg-[#2c2144] px-2.5 text-[11px] font-bold text-[#c4b5fd] hover:border-[#7c5cff]"
+                            >
+                              Move here
+                            </button>
+                          ) : (
+                            lobby.fillWithBots && <Bot size={14} />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Spectators List (Owner can kick spectators too) */}
+              {lobby.spectators.length > 0 && (
+                <div className="mt-3 rounded-xl border border-[#2f2347] bg-[#160f25] p-2.5">
+                  <div className="mb-1.5 text-[10.5px] font-bold tracking-wider text-[#9489b3] uppercase">
+                    Spectators ({lobby.spectators.length})
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {lobby.spectators.map((specId) => (
+                      <div
+                        key={specId}
+                        className="flex items-center gap-1.5 rounded-lg border border-[#34274f] bg-[#221936] px-2 py-1"
+                      >
+                        <F4TAvatar
+                          userId={specId}
+                          color="#64748b"
+                          size={18}
+                          inFree4Talk={inFree4Talk}
+                        />
+                        <F4TName
+                          userId={specId}
+                          fallbackName="Viewer"
+                          inFree4Talk={inFree4Talk}
+                          width={76}
+                          height={16}
+                          fontSize={12}
+                          fontWeight={600}
+                          color="#d1c9e6"
+                        />
+                        {isOwner && specId !== myId && (
+                          <button
+                            type="button"
+                            onClick={() => handleKick(specId)}
+                            className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#ef4444]/40 text-[#fca5a5] hover:bg-[#ef4444]/20"
+                            title="Kick spectator (30s cooldown)"
+                            aria-label="Kick spectator"
+                          >
+                            <UserMinus size={10} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="sticky bottom-0 -mx-4 mt-4 -mb-4 border-t border-[#2f2347]/80 bg-[#1a1329]/95 px-4 pt-3 pb-4 backdrop-blur-xs sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
+                {isOwner ? (
+                  <button
+                    type="button"
+                    onClick={handleStartLobbyMatch}
+                    className="btn-violet inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl text-sm font-bold"
+                  >
+                    <Play size={16} strokeWidth={2.5} />
+                    Start Match
+                  </button>
+                ) : (
+                  <div className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#34274f] bg-[#221936] text-xs font-semibold text-[#9489b3]">
+                    Waiting for host to start…
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ========== ACTIVE GAME SCREEN ========== */}
+      {screen === 'GAME' && game && (
+        <div className="flex h-full min-h-0 flex-col">
+          {/* Ultra-minimal unobtrusive top utility icons */}
+          <header className="landscape-compact-header flex h-[34px] shrink-0 items-center justify-between px-3 sm:px-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-black tracking-[0.1em] text-[#a78bfa] uppercase sm:text-xs sm:tracking-[0.12em]">
+                MONOPOLY GAME
+              </span>
+              {game.settings.freeParkingJackpot && (
+                <span className="tabular-nums rounded-full bg-[#261c3d] px-2.5 py-0.5 text-[10.5px] font-bold text-[#4ade80]">
+                  Vacation pot ${game.freeParkingPot}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowRules(true)}
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-[#34274f] bg-[#1e1630] px-2 text-[11px] font-semibold text-[#c5bde0] hover:text-white"
+              >
+                <BookOpen size={12} />
+                <span className="hidden sm:inline">Rules</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSoundStudio(true)}
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-[#4a3973] bg-[#241a3a] px-2 text-[11px] font-semibold text-[#d3c8ff] hover:border-[#8a65eb] hover:text-white"
+                aria-label="Open Sound Studio"
+              >
+                <SlidersHorizontal size={12} />
+                <span className="hidden sm:inline">Sounds</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleSound}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#34274f] bg-[#1e1630] text-[#c5bde0] hover:text-white"
+                aria-label={muted ? 'Unmute' : 'Mute'}
+              >
+                {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+              </button>
+              <button
+                type="button"
+                onClick={handleLeaveToTitle}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#34274f] bg-[#1e1630] text-[#c5bde0] hover:text-white"
+                aria-label="Leave game"
+              >
+                <LogOut size={13} />
+              </button>
+            </div>
+          </header>
+
+          {/* Main Game Area: Large Square Board + Right Sidebar */}
+          <main className="landscape-compact-pad landscape-game-main flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-1.5 pb-1.5 lg:flex-row lg:items-stretch lg:gap-2.5 lg:px-2 lg:pb-2">
+            {/* Square Dark Board + Board-Centered Popups */}
+            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [container-type:size]">
+              <BoardView
+                game={game}
+                myId={myId}
+                inFree4Talk={inFree4Talk}
+                onSelectSpace={(idx) => setSelectedSpace(idx)}
+                onAction={dispatchAction}
+                isSpectator={isSpectator}
+                dimCenter={showTradeModal}
+                highlightedPlayerId={highlightedPlayerId}
+              />
+
+              {selectedSpace !== null && (
+                <PropertyModal
+                  spaceIndex={selectedSpace}
+                  game={game}
+                  myId={myId}
+                  inFree4Talk={inFree4Talk}
+                  isSpectator={isSpectator}
+                  onAction={dispatchAction}
+                  onClose={() => setSelectedSpace(null)}
+                />
+              )}
+
+              {game.phase === 'AUCTION' && game.auction && (
+                <AuctionModal
+                  game={game}
+                  myId={myId}
+                  inFree4Talk={inFree4Talk}
+                  isSpectator={isSpectator}
+                  onAction={dispatchAction}
+                />
+              )}
+
+              {showTradeModal && !isSpectator && (
+                <TradeModal
+                  game={game}
+                  myId={myId}
+                  inFree4Talk={inFree4Talk}
+                  onAction={dispatchAction}
+                  onClose={() => setShowTradeModal(false)}
+                />
+              )}
+
+              {game.tradeOffer &&
+                !isSpectator &&
+                !showTradeModal &&
+                (game.tradeOffer.toId === myId || game.tradeOffer.fromId === myId) &&
+                dismissedTradeId !== game.tradeOffer.id && (
+                  <IncomingTradeBanner
+                    offer={game.tradeOffer}
+                    game={game}
+                    myId={myId}
+                    inFree4Talk={inFree4Talk}
+                    onAction={dispatchAction}
+                    onClose={() => setDismissedTradeId(game.tradeOffer!.id)}
+                    onNegotiate={() => setShowTradeModal(true)}
+                  />
+                )}
+            </div>
+
+            {/* Mobile Compact Bar (becomes Right Sidebar in phone landscape!) */}
+            <div className="landscape-mobile-panel flex shrink-0 flex-col gap-1.5 lg:hidden">
+              <div className="scroll-thin landscape-players-strip flex gap-1.5 overflow-x-auto pb-0.5">
+                {game.players.map((p) => {
+                  const isTurn = currentPlayer?.id === p.id && !p.bankrupt;
+                  return (
+                    <div
+                      key={p.id}
+                      className={`flex min-w-[132px] shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 ${
+                        isTurn
+                          ? 'border-[#7c5cff] bg-[#291e43]'
+                          : 'border-[#32264d] bg-[#1c152c]'
+                      } ${p.bankrupt ? 'opacity-40' : ''}`}
+                    >
+                      <F4TAvatar
+                        userId={p.id}
+                        isBot={p.isBot}
+                        color={p.color}
+                        skin={p.skin}
+                        label={p.name}
+                        size={22}
+                        inFree4Talk={inFree4Talk}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1">
+                          {game.settings.teamsMode && p.team && (
+                            <span
+                              className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${
+                                p.team === 'ICE'
+                                  ? 'bg-[#38bdf8]/20 text-[#38bdf8]'
+                                  : 'bg-[#fb923c]/20 text-[#fb923c]'
+                              }`}
+                              title={p.team === 'ICE' ? 'Blue Ice Team' : 'Orange Fire Team'}
+                            >
+                              {p.team === 'ICE' ? <Snowflake size={9} /> : <Flame size={9} />}
+                            </span>
+                          )}
+                          <F4TName
+                            userId={p.id}
+                            isBot={p.isBot}
+                            fallbackName={p.name}
+                            inFree4Talk={inFree4Talk}
+                            width={game.settings.teamsMode ? 58 : 72}
+                            height={14}
+                            fontSize={11}
+                            fontWeight={700}
+                            color="#f5f2ff"
+                          />
+                        </div>
+                        <div className="tabular-nums text-[11px] font-bold text-[#e5dff7]">
+                          {p.bankrupt ? 'Out' : `$${p.cash}`}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {!isSpectator && (
+                <div className="landscape-action-row flex gap-2">
+                  <button
+                    type="button"
+                    disabled={game.phase === 'AUCTION'}
+                    onClick={() => setShowTradeModal(true)}
+                    className="btn-violet min-h-[40px] flex-1 rounded-lg text-xs font-bold disabled:opacity-40"
+                  >
+                    + Create trade
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowMobileDeeds((v) => !v)}
+                    className="min-h-[40px] flex-1 rounded-lg border border-[#3a2d57] bg-[#1f1730] text-xs font-bold text-[#e2dbf7]"
+                  >
+                    My properties ({myOwnedSpaces.length})
+                  </button>
+                </div>
+              )}
+              {showMobileDeeds && (
+                <div className="scroll-thin max-h-[120px] space-y-1 overflow-y-auto rounded-xl border border-[#34274f] bg-[#1c142c] p-2">
+                  {myOwnedSpaces.length === 0 ? (
+                    <div className="text-center text-[11px] text-[#9489b3]">No properties yet.</div>
+                  ) : (
+                    myOwnedSpaces.map((s) => (
+                      <button
+                        key={s.index}
+                        type="button"
+                        onClick={() => setSelectedSpace(s.index)}
+                        className="flex w-full items-center justify-between rounded-lg bg-[#251b3a] px-2.5 py-1.5 text-xs font-bold text-white"
+                      >
+                        <span className="flex items-center gap-2 truncate">
+                          {renderMiniDeedIcon(s, isWorldMap)}
+                          <span className="truncate">{s.name}</span>
+                        </span>
+                        <span className="tabular-nums text-[11px] text-[#a78bfa]">${s.price}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* DESKTOP RIGHT SIDEBAR */}
+            <aside className="hidden lg:flex w-[290px] xl:w-[308px] shrink-0 flex-col gap-2.5 overflow-hidden pt-0.5">
+              {/* 1. PLAYERS ROSTER CARD */}
+              <div className="rounded-xl border border-[#2f2449] bg-[#1c142d] p-2 shadow-xl">
+                <div className="space-y-1">
+                  {game.players.map((p) => {
+                    const isTurn = currentPlayer?.id === p.id && !p.bankrupt;
+                    const isMe = p.id === myId;
+                    const isHostPlayer = p.id === lobby?.hostId;
+                    const ownedCount = Object.values(game.properties).filter((pr) => pr.ownerId === p.id).length;
+                    const isHighlighted = highlightedPlayerId === p.id;
+                    return (
+                      <div
+                        key={p.id}
+                        onMouseEnter={() => setHighlightedPlayerId(p.id)}
+                        onMouseLeave={() => setHighlightedPlayerId(null)}
+                        className={`relative flex cursor-default items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors duration-150 ${
+                          isTurn ? 'bg-[#2a2042]' : isHighlighted ? 'bg-[#271d3d]' : 'hover:bg-[#241b38]/60'
+                        } ${p.bankrupt ? 'opacity-35' : ''}`}
+                      >
+                        {/* Active Turn Left Accent Bar */}
+                        {isTurn && (
+                          <span
+                            className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-full"
+                            style={{ backgroundColor: p.color }}
+                          />
+                        )}
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <F4TAvatar
+                            userId={p.id}
+                            isBot={p.isBot}
+                            color={p.color}
+                            skin={p.skin}
+                            label={p.name}
+                            size={28}
+                            inFree4Talk={inFree4Talk}
+                          />
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            {game.settings.teamsMode && p.team && (
+                              <span
+                                className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
+                                  p.team === 'ICE'
+                                    ? 'bg-[#38bdf8]/20 text-[#38bdf8]'
+                                    : 'bg-[#fb923c]/20 text-[#fb923c]'
+                                }`}
+                                title={p.team === 'ICE' ? 'Blue Ice Team' : 'Orange Fire Team'}
+                              >
+                                {p.team === 'ICE' ? <Snowflake size={10} /> : <Flame size={10} />}
+                              </span>
+                            )}
+                            <F4TName
+                              userId={p.id}
+                              isBot={p.isBot}
+                              fallbackName={p.name}
+                              inFree4Talk={inFree4Talk}
+                              width={game.settings.teamsMode ? 108 : 126}
+                              height={18}
+                              fontSize={13}
+                              fontWeight={isTurn ? 700 : 600}
+                              color={p.bankrupt ? '#9489b3' : '#f5f2ff'}
+                            />
+                            {isMe && (
+                              <button
+                                type="button"
+                                onClick={handleLeaveToTitle}
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#46366c] text-[#9e93bd] hover:text-white"
+                                title="Leave room"
+                                aria-label="Leave room"
+                              >
+                                <LogOut size={11} />
+                              </button>
+                            )}
+                            {isHostPlayer && (
+                              <Crown
+                                size={13}
+                                className="shrink-0 text-[#eab308]"
+                                aria-label="Host"
+                              />
+                            )}
+                            {p.isBot && (
+                              <Bot
+                                size={14}
+                                className="shrink-0 text-[#7d719c]"
+                                aria-label="Bot"
+                              />
+                            )}
+                            {inFree4Talk && isOwner && !isMe && !p.isBot && !p.bankrupt && (
+                              <button
+                                type="button"
+                                onClick={() => handleKick(p.id)}
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#ef4444]/40 text-[#fca5a5] hover:bg-[#ef4444]/20"
+                                title="Kick player (30s cooldown)"
+                              >
+                                <UserMinus size={11} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 flex-col items-end leading-tight">
+                          <span className="tabular-nums text-[13px] font-bold text-[#f5f2ff]">
+                            {p.bankrupt ? 'Out' : `$${p.cash}`}
+                          </span>
+                          {!p.bankrupt && cashDeltas[p.id] ? (
+                            <span
+                              key={cashDeltas[p.id].key}
+                              className={`animate-cash-delta tabular-nums text-[10.5px] font-bold ${
+                                cashDeltas[p.id].amount >= 0 ? 'text-[#4ade80]' : 'text-[#f87171]'
+                              }`}
+                            >
+                              {cashDeltas[p.id].amount >= 0
+                                ? `+${cashDeltas[p.id].amount}`
+                                : cashDeltas[p.id].amount}
+                            </span>
+                          ) : !p.bankrupt && isHighlighted && ownedCount > 0 ? (
+                            <span className="tabular-nums text-[10px] font-semibold text-[#c4b5fd]">
+                              {ownedCount} {ownedCount === 1 ? 'prop' : 'props'}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. BANKRUPT BUTTON (right-aligned muted coral, matching screenshot!) */}
+              {!isSpectator && myPlayer && !myPlayer.bankrupt && (
+                <div className="flex justify-end">
+                  {!confirmResign ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResign(true)}
+                      className="btn-coral inline-flex min-h-[30px] items-center gap-1.5 rounded-md px-3 text-xs font-bold"
+                    >
+                      <Play size={10} fill="currentColor" strokeWidth={0} />
+                      Bankrupt
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmResign(false);
+                          dispatchAction({ type: 'DECLARE_BANKRUPTCY' });
+                        }}
+                        className="btn-crimson min-h-[30px] rounded-md px-3 text-xs font-bold"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResign(false)}
+                        className="min-h-[30px] rounded-md border border-[#3e315c] bg-[#241b38] px-2.5 text-xs font-bold text-[#d1c9e6]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 3. TRADES CARD with + Create violet button & active trade row */}
+              <div className="overflow-hidden rounded-xl border border-[#2f2449] bg-[#1c142d] shadow-lg">
+                <div className="flex items-center justify-between px-4 py-2.5">
+                  <span className="text-[13px] font-semibold text-[#c5bde0]">Trades</span>
+                  {!isSpectator && myPlayer && !myPlayer.bankrupt && game.phase !== 'AUCTION' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowTradeModal(true)}
+                      className="btn-violet inline-flex min-h-[32px] items-center gap-1 rounded-lg px-3 text-xs font-bold"
+                    >
+                      <Plus size={14} strokeWidth={2.6} />
+                      Create
+                    </button>
+                  )}
+                </div>
+                {game.tradeOffer && (() => {
+                  const tf = getPlayerById(game, game.tradeOffer.fromId);
+                  const tt = getPlayerById(game, game.tradeOffer.toId);
+                  if (!tf || !tt) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setDismissedTradeId(null)}
+                      className="flex w-full items-center justify-center gap-2 border-t border-[#2c2144] bg-[#211836] px-3 py-2 text-[11.5px] font-bold text-[#e6e0f7] transition hover:bg-[#2a1f44]"
+                    >
+                      <span className="flex min-w-0 items-center gap-1">
+                        <F4TAvatar
+                          userId={tf.id}
+                          isBot={tf.isBot}
+                          color={tf.color}
+                          skin={tf.skin}
+                          label={tf.name}
+                          size={15}
+                          inFree4Talk={inFree4Talk}
+                        />
+                        <F4TName
+                          userId={tf.id}
+                          isBot={tf.isBot}
+                          fallbackName={tf.name}
+                          inFree4Talk={inFree4Talk}
+                          width={74}
+                          height={16}
+                          fontSize={11.5}
+                          fontWeight={700}
+                          color="#e6e0f7"
+                        />
+                      </span>
+                      <span className="text-[#9e94bc]">↔</span>
+                      <span className="flex min-w-0 items-center gap-1">
+                        <F4TAvatar
+                          userId={tt.id}
+                          isBot={tt.isBot}
+                          color={tt.color}
+                          skin={tt.skin}
+                          label={tt.name}
+                          size={15}
+                          inFree4Talk={inFree4Talk}
+                        />
+                        <F4TName
+                          userId={tt.id}
+                          isBot={tt.isBot}
+                          fallbackName={tt.name}
+                          inFree4Talk={inFree4Talk}
+                          width={74}
+                          height={16}
+                          fontSize={11.5}
+                          fontWeight={700}
+                          color="#e6e0f7"
+                        />
+                      </span>
+                    </button>
+                  );
+                })()}
+              </div>
+
+              {/* 4. MY PROPERTIES (N) CARD — clean icon-only status rows */}
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#2f2449] bg-[#1c142d] shadow-xl">
+                <div className="border-b border-[#2c2144] px-4 py-2.5 text-center text-[13px] font-semibold text-[#c5bde0]">
+                  My properties ({myOwnedSpaces.length})
+                </div>
+
+                <div className="scroll-thin flex-1 overflow-y-auto px-2 py-1.5">
+                  {!propTipDismissed && myOwnedSpaces.length > 0 && (
+                    <div className="mb-2 flex flex-col items-center gap-2 rounded-lg border border-[#3a2d57] bg-[#221936] px-3 py-2.5 text-center">
+                      <div className="flex items-center gap-1.5 text-[11px] leading-snug text-[#a99fc7]">
+                        <Info size={13} className="shrink-0 text-[#9c91bd]" />
+                        <span>Click on a property to upgrade, downgrade or sell it.</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPropTipDismissed(true);
+                          try {
+                            window.localStorage.setItem('monopoly_prop_tip_dismissed', '1');
+                          } catch {
+                            // ignore storage errors
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#46376a] bg-[#2b2144] px-2.5 py-1 text-[11px] font-bold text-[#e6e0ff] transition hover:border-[#7c5cff] hover:bg-[#352854]"
+                      >
+                        <Check size={12} strokeWidth={2.6} />
+                        Got it
+                      </button>
+                    </div>
+                  )}
+
+                  {myOwnedSpaces.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-[#6f648e]">
+                      Click any tile on the board to view rents
+                    </div>
+                  ) : (
+                    myOwnedSpaces.map((s) => {
+                      const prop = game.properties[s.index];
+                      return (
+                        <button
+                          key={s.index}
+                          type="button"
+                          onClick={() => setSelectedSpace(s.index)}
+                          className="flex w-full items-center justify-between gap-2 border-b border-[#291e40] px-2.5 py-2.5 text-left text-[12.5px] font-semibold text-[#ede8fc] transition last:border-b-0 hover:rounded-lg hover:bg-[#271d3d]"
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            {renderMiniDeedIcon(s, isWorldMap)}
+                            <span className="truncate">{s.name}</span>
+                          </span>
+                          <span className="tabular-nums flex shrink-0 items-center gap-1 text-[12px] font-bold text-[#b8aed6]">
+                            {prop.mortgaged ? (
+                              <HandCoins size={15} className="text-[#9e94bc]" strokeWidth={2.1} />
+                            ) : prop.houses === 5 ? (
+                              <Building2 size={15} className="text-[#b8aed6]" strokeWidth={2.1} />
+                            ) : prop.houses === 1 ? (
+                              <Home size={14} className="text-[#b8aed6]" strokeWidth={2.2} />
+                            ) : prop.houses > 1 ? (
+                              <span className="inline-flex items-center gap-1">
+                                <Home size={14} className="text-[#b8aed6]" strokeWidth={2.2} />
+                                <span className="text-[11px] font-extrabold text-[#c4b5fd]">
+                                  × {prop.houses}
+                                </span>
+                              </span>
+                            ) : null}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </aside>
+          </main>
+
+          {/* Global Overlays */}
+
+          {game.phase === 'GAME_OVER' && (
+            <VictoryModal
+              game={game}
+              inFree4Talk={inFree4Talk}
+              isHost={!inFree4Talk || isOwner}
+              onPlayAgain={handlePlayAgain}
+              onReturnTitle={handleLeaveToTitle}
+            />
+          )}
+
+          {game.phase !== 'GAME_OVER' &&
+            !dismissedTimeout &&
+            game.timedOutPlayerIds?.includes(myId) && (
+              <TimeOutModal
+                onKeepWatching={() => setDismissedTimeout(true)}
+                onBackHome={handleLeaveToTitle}
+              />
+            )}
+        </div>
+      )}
+
+      {/* Live Board Preview Overlay */}
+      {previewGameState && (
+        <div className="fixed inset-0 z-[55] flex items-center justify-center bg-[#090512]/88 p-2 backdrop-blur-xs sm:p-4">
+          <div className="flex h-full w-full items-center justify-center [container-type:size]">
+            <BoardView
+              game={previewGameState}
+              myId={myId}
+              inFree4Talk={inFree4Talk}
+              onSelectSpace={() => {}}
+              onAction={() => {}}
+              isSpectator
+              previewMode
+              onClosePreview={() => setPreviewMapId(null)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Appearance Picker Overlay (12 classic colors + 11 character skins) */}
+      {showAppearancePicker && (
+        <AppearancePickerModal
+          selectedColor={myColor}
+          selectedSkin={mySkin}
+          takenColors={appearanceMode === 'LOBBY_PICK' ? takenLobbyColors : []}
+          ctaLabel={appearanceMode === 'SOLO_START' ? 'Join game' : 'Save appearance'}
+          onSelect={(color, skin) => {
+            const nextSkin = skin ?? 'classic';
+            setMyColor(color);
+            setMySkin(nextSkin);
+            myColorRef.current = color;
+            mySkinRef.current = nextSkin;
+          }}
+          onConfirm={() => {
+            if (appearanceMode === 'SOLO_START') {
+              launchSoloGame(myColorRef.current, mySkinRef.current);
+            } else {
+              handleSelectColorInLobby(myColorRef.current, mySkinRef.current);
+              setShowAppearancePicker(false);
+            }
+          }}
+          onClose={() => setShowAppearancePicker(false)}
+        />
+      )}
+
+      {/* Clean Map Picker Modal */}
+      {showMapPickerModal && (
+        <div
+          className="fixed inset-0 z-[54] flex items-center justify-center bg-[#090512]/78 p-3 backdrop-blur-xs"
+          onClick={() => setShowMapPickerModal(false)}
+        >
+          <div
+            className="scroll-thin max-h-[88dvh] w-full max-w-[420px] overflow-y-auto rounded-2xl border border-[#3e305f] bg-[#1a1329] p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div className="text-sm font-bold text-white">Choose a map</div>
+              <button
+                type="button"
+                onClick={() => setShowMapPickerModal(false)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#3e315c] bg-[#251b3a] text-[#c5bde0] hover:text-white"
+                aria-label="Close map picker"
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {BOARD_MAPS.map((m, idx) => {
+                const activeSettings = screen === 'LOBBY' && lobby ? lobby.settings : soloSettings;
+                const selected = activeSettings.boardMap === m.id;
+                const selectMap = () => {
+                  const nextSettings: GameSettings = {
+                    ...activeSettings,
+                    boardMap: m.id,
+                    startingCash:
+                      m.id === 'WORLD_WONDERS' && activeSettings.startingCash < 3000
+                        ? 5000
+                        : activeSettings.startingCash,
+                  };
+                  if (screen === 'LOBBY' && lobby && isOwner) {
+                    broadcastLobby({ ...lobby, settings: nextSettings });
+                  } else {
+                    setSoloSettings(nextSettings);
+                  }
+                  setShowMapPickerModal(false);
+                };
+                return (
+                  <div
+                    key={m.id}
+                    className={`flex flex-col items-center rounded-xl border p-2.5 text-center transition ${
+                      idx === 0 ? 'col-span-2' : ''
+                    } ${
+                      selected
+                        ? 'border-[#7c5cff] bg-[#2a1e47] shadow-[0_0_16px_rgba(107,78,255,0.28)]'
+                        : 'border-[#33264d] bg-[#201733] hover:border-[#6b4eff]/70'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={selectMap}
+                      className="flex w-full flex-col items-center"
+                    >
+                      <BoardMapMiniIcon mapId={m.id} size={idx === 0 ? 68 : 60} />
+                      <div className="mt-2 text-xs font-bold text-white">{m.label}</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMapId(m.id)}
+                      className="mt-1.5 inline-flex min-h-[28px] items-center gap-1 rounded-md border border-[#46376a] bg-[#2b2045] px-2.5 text-[10.5px] font-semibold text-[#c4b5fd] hover:border-[#7c5cff] hover:text-white"
+                    >
+                      <Eye size={11} />
+                      Preview
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Clean Game Settings Modal (keeps Front & Lobby uncluttered; read-only for Guests) */}
+      {showSettingsModal && (() => {
+        const readOnlySettings = inFree4Talk && !isOwner;
+        const activeSettings =
+          (screen === 'LOBBY' || readOnlySettings) && lobby ? lobby.settings : soloSettings;
+        return (
+          <div
+            className="fixed inset-0 z-[54] flex items-center justify-center bg-[#090512]/78 p-3 backdrop-blur-xs"
+            onClick={() => setShowSettingsModal(false)}
+          >
+            <div
+              className="scroll-thin max-h-[88dvh] w-full max-w-[460px] overflow-y-auto rounded-2xl border border-[#3e305f] bg-[#1a1329] p-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="text-sm font-bold text-white">Game settings</div>
+                  {readOnlySettings && (
+                    <span className="rounded bg-[#2b2045] px-1.5 py-0.5 text-[10px] font-bold text-[#c4b5fd]">
+                      View only
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSettingsModal(false)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#3e315c] bg-[#251b3a] text-[#c5bde0] hover:text-white"
+                  aria-label="Close settings"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <GameSettingsGrid
+                settings={activeSettings}
+                showRoomControls={inFree4Talk}
+                readOnly={readOnlySettings}
+                onChange={(next) => {
+                  if (readOnlySettings) return;
+                  if (screen === 'LOBBY' && lobby && isOwner) {
+                    const keep: LobbySeat[] = [];
+                    const overflow: LobbySeat[] = [];
+                    const usedSeats = new Set<number>();
+                    for (const s of lobby.seats) {
+                      if (s.seatIndex < next.maxPlayers && !usedSeats.has(s.seatIndex)) {
+                        keep.push(s);
+                        usedSeats.add(s.seatIndex);
+                      } else {
+                        overflow.push(s);
+                      }
+                    }
+                    const nextSpectators = [...lobby.spectators];
+                    for (const extra of overflow) {
+                      const openIdx = findNextSeatIndex(keep, next.maxPlayers);
+                      if (openIdx >= 0) {
+                        keep.push({ ...extra, seatIndex: openIdx });
+                        usedSeats.add(openIdx);
+                      } else if (!nextSpectators.includes(extra.userId)) {
+                        nextSpectators.push(extra.userId);
+                      }
+                    }
+                    broadcastLobby({
+                      ...lobby,
+                      settings: next,
+                      maxPlayers: next.maxPlayers,
+                      fillWithBots: next.allowBots,
+                      seats: keep,
+                      spectators: nextSpectators,
+                    });
+                  } else {
+                    setSoloSettings(next);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowSettingsModal(false)}
+                className="btn-violet mt-3 min-h-[42px] w-full rounded-xl text-sm font-bold"
+              >
+                {readOnlySettings ? 'Close' : 'Done'}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+      {showSoundStudio && (
+        <SoundStudioModal
+          muted={muted}
+          onToggleMute={toggleSound}
+          onClose={() => setShowSoundStudio(false)}
+        />
+      )}
+    </div>
+  );
+}

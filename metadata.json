@@ -1,0 +1,8 @@
+{
+  "name": "Remix Rent Empire",
+  "description": "Real-time multiplayer property trading board game for Free4Talk voice rooms with official rules, auctions, trades, houses, hotels, and bots.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,464 @@
+@import "tailwindcss";
+
+:root {
+  --bg-deep: #0f091a;
+  --bg-canvas: #160f25;
+  --panel: #1f1730;
+  --panel-elevated: #281e3e;
+  --panel-border: #3a2d57;
+  --tile-bg: #241b36;
+  --tile-hover: #2f2346;
+  --tile-border: #120b20;
+  --violet: #6b4eff;
+  --violet-bright: #7d62ff;
+  --violet-deep: #5336eb;
+  --coral-muted: #9e6b58;
+  --coral-hover: #b47c66;
+  --text: #f5f2ff;
+  --text-soft: #d1c9e6;
+  --muted: #9489b3;
+  --amber: #f59e0b;
+  --danger: #ef4444;
+  --mint: #34d399;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  background: var(--bg-deep);
+  color: var(--text);
+  overflow: hidden;
+  touch-action: manipulation;
+  font-family: "Nunito", Arial, Roboto, "Segoe UI", sans-serif, "Segoe UI Emoji";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-f4t {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
+}
+
+.tile-price-badge {
+  font-family: "Nunito", Arial, Roboto, "Segoe UI", sans-serif, "Segoe UI Emoji";
+  background: rgba(255, 255, 255, 0.22);
+  padding-block: clamp(1.5px, 0.3cqw, 4px);
+  padding-inline: clamp(3px, 0.62cqw, 8px);
+  font-size: clamp(4.6px, 1.15cqw, 11.5px);
+  line-height: 1.05;
+  border-radius: clamp(2.5px, 0.45cqw, 6px);
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.tile-place-name {
+  font-family: "Yanone Kaffeesatz", "Arial Narrow", Arial, Roboto, "Segoe UI", serif;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-pad {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Rich dark violet tabletop canvas */
+.rich-canvas {
+  background:
+    radial-gradient(ellipse at 36% 42%, rgba(92, 58, 158, 0.28) 0%, rgba(28, 19, 46, 0.96) 60%, #140d24 100%);
+}
+
+/* Sleek dark rounded Monopoly board grid */
+.monopoly-frame {
+  container-type: size;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  background: #1a122b;
+  border: 1px solid rgba(155, 130, 210, 0.22);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65);
+}
+
+.monopoly-board {
+  display: grid;
+  grid-template-columns: 1.44fr repeat(9, 1fr) 1.44fr;
+  grid-template-rows: 1.44fr repeat(9, 1fr) 1.44fr;
+  aspect-ratio: 1 / 1;
+  background: #191129;
+  gap: 1.5px;
+}
+
+@media (max-width: 540px) {
+  .monopoly-board {
+    gap: 1px;
+  }
+}
+
+.monopoly-logo-banner {
+  background: linear-gradient(135deg, #7c5cff 0%, #5b37ee 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 6px 20px rgba(107, 78, 255, 0.35);
+  letter-spacing: 0.14em;
+}
+
+/* Signature violet action button */
+.btn-violet {
+  background: linear-gradient(180deg, #7a5dff 0%, #6442f5 100%);
+  color: #ffffff;
+  border: 1px solid rgba(192, 178, 255, 0.32);
+  box-shadow: 0 6px 18px rgba(100, 66, 245, 0.38);
+  transition: transform 120ms ease, filter 120ms ease, box-shadow 120ms ease;
+}
+.btn-violet:hover:not(:disabled) {
+  filter: brightness(1.1);
+  box-shadow: 0 8px 22px rgba(114, 82, 255, 0.48);
+}
+.btn-violet:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Keep legacy helper aliases mapped cleanly to the new palette */
+.btn-gold {
+  background: linear-gradient(180deg, #7a5dff 0%, #6442f5 100%);
+  color: #ffffff;
+  border: 1px solid rgba(192, 178, 255, 0.32);
+  box-shadow: 0 6px 18px rgba(100, 66, 245, 0.35);
+  transition: transform 120ms ease, filter 120ms ease;
+}
+.btn-gold:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.btn-coral {
+  background: linear-gradient(180deg, #a8725e 0%, #8e5d4b 100%);
+  color: #fff5f0;
+  border: 1px solid rgba(255, 204, 184, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  transition: transform 120ms ease, filter 120ms ease;
+}
+.btn-coral:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.btn-crimson {
+  background: linear-gradient(180deg, #dc4c4c 0%, #b83232 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 170, 170, 0.28);
+  box-shadow: 0 4px 12px rgba(220, 76, 76, 0.28);
+  transition: transform 120ms ease, filter 120ms ease;
+}
+.btn-crimson:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+/* Custom violet trade range slider */
+.trade-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: #3d305e;
+  outline: none;
+  cursor: pointer;
+}
+.trade-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #6b4eff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.trade-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #6b4eff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+/* Pure translate banner animation (zero scale overshoot next to F4T iframes!) */
+@keyframes popBanner {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, 0px);
+  }
+  82% {
+    opacity: 1;
+    transform: translate(-50%, 0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+}
+
+.animate-f4t-banner {
+  animation: popBanner 2.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes tokenFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.animate-token-active {
+  animation: tokenFloat 1.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes cardSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+}
+
+.animate-card-in {
+  animation: cardSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes modalPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+}
+
+.animate-modal-pop {
+  animation: modalPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes tokenHop {
+  0% {
+    transform: translateY(0px) scale(1);
+  }
+  42% {
+    transform: translateY(-11px) scale(1.12);
+  }
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+}
+
+.animate-token-hop {
+  animation: tokenHop 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+@keyframes tileLandPulse {
+  0% {
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 18px rgba(124, 92, 255, 0.65);
+  }
+  100% {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 0 rgba(124, 92, 255, 0);
+  }
+}
+
+.animate-tile-land {
+  animation: tileLandPulse 0.65s ease-out both;
+}
+
+@keyframes cashDeltaPop {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-9px);
+  }
+}
+
+.animate-cash-delta {
+  animation: cashDeltaPop 3.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes ownerBarIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-owner-bar {
+  animation: ownerBarIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes bidValuePop {
+  0% {
+    transform: scale(1.18);
+    color: #a78bfa;
+  }
+  100% {
+    transform: scale(1);
+    color: #ffffff;
+  }
+}
+
+.animate-bid-pop {
+  animation: bidValuePop 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-f4t-banner,
+  .animate-token-active,
+  .animate-token-hop,
+  .animate-tile-land,
+  .animate-cash-delta,
+  .animate-owner-bar,
+  .animate-bid-pop,
+  .animate-modal-pop,
+  .animate-card-in {
+    animation: none !important;
+  }
+}
+
+.scroll-thin::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: rgba(148, 137, 179, 0.3);
+  border-radius: 999px;
+}
+.scroll-thin::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 137, 179, 0.55);
+}
+
+.chance-deck-card {
+  background: linear-gradient(135deg, #d95a8f 0%, #9b326c 100%);
+  border: 1px solid rgba(255, 210, 232, 0.38);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.chest-deck-card {
+  background: linear-gradient(135deg, #d4892a 0%, #9c560d 100%);
+  border: 1px solid rgba(255, 224, 168, 0.38);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+@keyframes cardTimerShrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-card-timer {
+  transform-origin: left center;
+  animation: cardTimerShrink 3s linear forwards;
+}
+
+/* Rotated vertical side tile labels */
+.tile-label-left {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+.tile-label-right {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  text-orientation: mixed;
+}
+
+@media (max-height: 520px) {
+  .landscape-compact-header {
+    height: 34px !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+  }
+  .landscape-compact-pad {
+    padding: 4px 6px !important;
+    gap: 8px !important;
+  }
+  .landscape-game-main {
+    flex-direction: row !important;
+    align-items: stretch !important;
+  }
+  .landscape-mobile-panel {
+    width: 236px !important;
+    flex-shrink: 0 !important;
+    justify-content: flex-start !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .landscape-players-strip {
+    flex-direction: column !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  .landscape-players-strip > * {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  .landscape-action-row {
+    flex-direction: column !important;
+    gap: 6px !important;
+  }
+  .landscape-hide {
+    display: none !important;
+  }
+  .landscape-center-box {
+    justify-content: center !important;
+    padding-top: 8px !important;
+  }
+}
