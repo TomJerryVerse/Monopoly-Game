@@ -21,10 +21,12 @@ import {
   Pencil,
   Plane,
   Send,
+  Shield,
   ShieldOff,
   ShoppingCart,
   Shuffle,
   Snowflake,
+  Sparkles,
   Timer,
   TrainFront,
   Trash2,
@@ -33,6 +35,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { TEAM_META } from '../game/teams';
 import {
   GROUP_COLORS,
   PLAYER_COLOR_NAMES,
@@ -2029,14 +2032,18 @@ export const GameStatisticsCard: React.FC<{
                 />
                 {game.settings.teamsMode && p.team && (
                   <span
-                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                      p.team === 'ICE'
-                        ? 'bg-[#38bdf8]/20 text-[#38bdf8]'
-                        : 'bg-[#fb923c]/20 text-[#fb923c]'
-                    }`}
-                    title={p.team === 'ICE' ? 'Blue Ice Team' : 'Orange Fire Team'}
+                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${TEAM_META[p.team].badgeClass}`}
+                    title={`${TEAM_META[p.team].label} Team`}
                   >
-                    {p.team === 'ICE' ? <Snowflake size={10} /> : <Flame size={10} />}
+                    {p.team === 'ICE' ? (
+                      <Snowflake size={10} />
+                    ) : p.team === 'FIRE' ? (
+                      <Flame size={10} />
+                    ) : p.team === 'MINT' ? (
+                      <Shield size={10} />
+                    ) : (
+                      <Sparkles size={10} />
+                    )}
                   </span>
                 )}
                 <F4TName
@@ -2098,14 +2105,18 @@ export const VictoryModal: React.FC<{
         </h2>
         {game.settings.teamsMode && game.winnerTeam && (
           <div
-            className={`relative z-10 mt-2 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-bold ${
-              game.winnerTeam === 'ICE'
-                ? 'border-[#38bdf8]/50 bg-[#0c4a6e]/50 text-[#bae6fd]'
-                : 'border-[#fb923c]/50 bg-[#7c2d12]/50 text-[#fed7aa]'
-            }`}
+            className={`relative z-10 mt-2 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-bold ${TEAM_META[game.winnerTeam].victoryClass}`}
           >
-            {game.winnerTeam === 'ICE' ? <Snowflake size={13} /> : <Flame size={13} />}
-            {game.winnerTeam === 'ICE' ? 'Blue Ice Team wins!' : 'Orange Fire Team wins!'}
+            {game.winnerTeam === 'ICE' ? (
+              <Snowflake size={13} />
+            ) : game.winnerTeam === 'FIRE' ? (
+              <Flame size={13} />
+            ) : game.winnerTeam === 'MINT' ? (
+              <Shield size={13} />
+            ) : (
+              <Sparkles size={13} />
+            )}
+            {TEAM_META[game.winnerTeam].label} Team wins!
           </div>
         )}
 
