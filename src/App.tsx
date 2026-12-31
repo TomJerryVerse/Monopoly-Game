@@ -1062,6 +1062,217 @@ export default function App() {
         ];
         if (isRoomTab && soloSettings.privateRoom) quickTags.push('Private');
 
+        const isGuestOpenLobby = inFree4Talk && !isOwner && Boolean(lobby && lobby.isOpen);
+
+        if (isGuestOpenLobby && lobby) {
+          const guestMap =
+            BOARD_MAPS.find((m) => m.id === lobby.settings.boardMap) ?? BOARD_MAPS[0];
+          const guestRuleValues = [
+            lobby.settings.doubleRentFullSet,
+            lobby.settings.freeParkingJackpot,
+            lobby.settings.auctionsEnabled,
+            lobby.settings.noRentInJail,
+            lobby.settings.mortgageEnabled,
+            lobby.settings.evenBuilding,
+            lobby.settings.randomizeOrder,
+            lobby.settings.incomeTaxChoice,
+            lobby.settings.doubleOnGo,
+          ];
+          const guestRulesOn = guestRuleValues.filter(Boolean).length;
+          const guestCompactRule =
+            guestRulesOn === guestRuleValues.length
+              ? 'All on'
+              : `${guestRulesOn}/${guestRuleValues.length} rules`;
+          const guestTags = [`$${lobby.settings.startingCash}`, guestCompactRule];
+          if (lobby.settings.privateRoom) guestTags.push('Private');
+
+          return (
+            <div className="scroll-thin relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-3 sm:p-4">
+              <div className="w-full max-w-[540px] rounded-2xl border border-[#34274f] bg-[#1a1329]/95 p-4 shadow-[0_24px_70px_rgba(0,0,0,0.65)] sm:p-5">
+                {/* Compact Lobby-Style Header */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2f2347] pb-3">
+                  <div className="font-f4t flex min-w-0 flex-wrap items-center gap-1.5 text-[13.5px] leading-[20px]">
+                    <span className="monopoly-logo-banner mr-0.5 rounded-md px-2.5 py-0.5 text-[10.5px] font-black tracking-[0.08em] text-white uppercase">
+                      Monopoly Game
+                    </span>
+                    <span className="inline-flex h-[20px] items-center leading-[20px] text-[#c5bde0]">
+                      Hosted by
+                    </span>
+                    <F4TName
+                      userId={lobby.hostId}
+                      fallbackName="Owner"
+                      inFree4Talk={inFree4Talk}
+                      width={104}
+                      height={20}
+                      fontSize={13.5}
+                      fontWeight={700}
+                      color="#f5f2ff"
+                    />
+                  </div>
+                  <div className="tabular-nums flex items-center gap-1.5 text-[11px] font-semibold text-[#9489b3]">
+                    <span>
+                      {lobby.seats.length}/{lobby.maxPlayers} seated
+                      {lobby.fillWithBots ? ' · Bots fill' : ''}
+                      {lobby.started ? ' · Live' : ''}
+                    </span>
+                    <span className="text-[#4f3d7a]">·</span>
+                    <span>{participantCount} online</span>
+                  </div>
+                </div>
+
+                {/* Row 1: Team | Map | Settings */}
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {/* 1. Teams Mode */}
+                  <div
+                    className={`flex rounded-xl border bg-[#211834] p-3 sm:flex-col sm:justify-between sm:gap-2.5 ${
+                      lobby.settings.teamsMode ? 'border-[#60a5fa]/35' : 'border-[#34274f]'
+                    }`}
+                  >
+                    <div className="flex w-full min-w-0 items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329]">
+                          <Snowflake size={12} className="text-[#60a5fa]" />
+                          <Flame size={12} className="-ml-0.5 text-[#fb923c]" />
+                        </span>
+                        <div className="min-w-0 sm:hidden">
+                          <div className="truncate text-xs font-bold text-[#f5f2ff]">Teams Mode</div>
+                          <div className="truncate text-[10.5px] text-[#9489b3]">
+                            Blue Ice vs Orange Fire · $0 rent
+                          </div>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
+                          lobby.settings.teamsMode
+                            ? 'bg-[#6b4eff]/30 text-[#d8cfff]'
+                            : 'bg-[#1a1329] text-[#9489b3]'
+                        }`}
+                      >
+                        {lobby.settings.teamsMode ? 'On' : 'Off'}
+                      </span>
+                    </div>
+                    <div className="hidden sm:block">
+                      <div className="truncate text-xs font-bold text-[#f5f2ff]">Teams</div>
+                      <div className="mt-0.5 truncate text-[10.5px] text-[#9489b3]">
+                        Ice vs Fire · $0
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 2. Map */}
+                  <div className="flex rounded-xl border border-[#34274f] bg-[#211834] p-3 sm:flex-col sm:justify-between sm:gap-2.5">
+                    <div className="flex w-full min-w-0 items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <BoardMapMiniIcon mapId={guestMap.id} size={34} />
+                        <div className="min-w-0 sm:hidden">
+                          <div className="text-[9.5px] font-semibold tracking-wider text-[#9489b3] uppercase">
+                            Map
+                          </div>
+                          <div className="truncate text-xs font-bold text-white">
+                            {guestMap.label}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMapId(guestMap.id)}
+                        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[#3e315c] bg-[#1a1329] px-2 text-[10.5px] font-bold text-[#c4b5fd] transition hover:border-[#7c5cff] hover:text-white"
+                        aria-label="Preview map"
+                      >
+                        <Eye size={12} />
+                        View
+                      </button>
+                    </div>
+                    <div className="hidden sm:block">
+                      <div className="text-[9.5px] font-semibold tracking-wider text-[#9489b3] uppercase">
+                        Map
+                      </div>
+                      <div className="truncate text-xs font-bold text-white">{guestMap.label}</div>
+                    </div>
+                  </div>
+
+                  {/* 3. Settings */}
+                  <button
+                    type="button"
+                    onClick={() => setShowSettingsModal(true)}
+                    className="flex w-full rounded-xl border border-[#34274f] bg-[#211834] p-3 text-left transition hover:border-[#6b4eff]/75 sm:flex-col sm:justify-between sm:gap-2.5"
+                  >
+                    <div className="flex w-full min-w-0 items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329]">
+                          <Settings2 size={14} className="text-[#a78bfa]" />
+                        </span>
+                        <div className="min-w-0 sm:hidden">
+                          <div className="truncate text-xs font-bold text-[#f5f2ff]">Settings</div>
+                          <div className="truncate text-[10.5px] text-[#9489b3]">
+                            {guestTags.join(' · ')}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight size={14} className="shrink-0 text-[#9489b3]" />
+                    </div>
+                    <div className="hidden sm:block">
+                      <div className="truncate text-xs font-bold text-[#f5f2ff]">Settings</div>
+                      <div className="mt-0.5 truncate text-[10.5px] text-[#9489b3]">
+                        {guestTags.join(' · ')}
+                      </div>
+                    </div>
+                  </button>
+                </div>
+
+                {/* Row 2: Join Room alone */}
+                <button
+                  type="button"
+                  disabled={kickRemainingSec > 0 || lobby.settings.privateRoom || joiningRoom}
+                  onClick={handleJoinRoom}
+                  className="btn-violet mt-3 min-h-[46px] w-full rounded-xl px-4 text-sm font-bold disabled:opacity-45"
+                >
+                  {kickRemainingSec > 0
+                    ? `Removed · Wait ${kickRemainingSec}s`
+                    : lobby.settings.privateRoom
+                      ? 'Private Room (Locked)'
+                      : joiningRoom
+                        ? 'Joining…'
+                        : lobby.started
+                          ? 'Watch Match'
+                          : 'Join Room'}
+                </button>
+
+                {/* Minimal Footer */}
+                <div className="mt-3 flex items-center justify-between border-t border-[#2f2347] pt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowRules(true)}
+                    className="inline-flex min-h-[32px] items-center gap-1.5 text-xs font-semibold text-[#c5bde0] hover:text-white"
+                  >
+                    <BookOpen size={14} />
+                    Rules
+                  </button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowSoundStudio(true)}
+                      className="inline-flex min-h-[32px] items-center gap-1.5 text-xs font-semibold text-[#c4b5fd] hover:text-white"
+                    >
+                      <SlidersHorizontal size={14} />
+                      Sounds
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleSound}
+                      className="inline-flex min-h-[32px] items-center gap-1.5 text-xs font-semibold text-[#c5bde0] hover:text-white"
+                      aria-label={muted ? 'Unmute' : 'Mute'}
+                    >
+                      {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                      {muted ? 'Off' : 'On'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
         return (
           <div className="scroll-thin relative flex flex-1 flex-col items-center justify-center overflow-y-auto p-3 sm:p-5">
             <div className="w-full max-w-[400px] rounded-2xl border border-[#34274f] bg-[#1a1329]/95 p-5 shadow-[0_24px_70px_rgba(0,0,0,0.65)] sm:p-6">
@@ -1079,151 +1290,18 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Free4Talk GUEST View */}
+              {/* Free4Talk GUEST Waiting View */}
               {inFree4Talk && !isOwner ? (
                 <div className="mt-5">
-                  {lobby && lobby.isOpen ? (() => {
-                    const guestMap =
-                      BOARD_MAPS.find((m) => m.id === lobby.settings.boardMap) ?? BOARD_MAPS[0];
-                    const guestRuleValues = [
-                      lobby.settings.doubleRentFullSet,
-                      lobby.settings.freeParkingJackpot,
-                      lobby.settings.auctionsEnabled,
-                      lobby.settings.noRentInJail,
-                      lobby.settings.mortgageEnabled,
-                      lobby.settings.evenBuilding,
-                      lobby.settings.randomizeOrder,
-                      lobby.settings.incomeTaxChoice,
-                      lobby.settings.doubleOnGo,
-                    ];
-                    const guestRulesOn = guestRuleValues.filter(Boolean).length;
-                    const guestTags = [
-                      `$${lobby.settings.startingCash}`,
-                      guestRulesOn === guestRuleValues.length
-                        ? 'All rules on'
-                        : `${guestRulesOn}/${guestRuleValues.length} rules`,
-                    ];
-                    if (lobby.settings.privateRoom) guestTags.push('Private');
-
-                    return (
-                      <div className="space-y-2.5">
-                        <div className="rounded-xl border border-[#4f3d7a] bg-[#211834] px-3.5 py-3 text-center">
-                          <div className="font-f4t flex items-center justify-center gap-1.5 text-[14px] leading-[20px]">
-                            <span className="inline-flex h-[20px] items-center leading-[20px] text-[#c5bde0]">
-                              Hosted by
-                            </span>
-                            <F4TName
-                              userId={lobby.hostId}
-                              fallbackName="Owner"
-                              inFree4Talk={inFree4Talk}
-                              width={112}
-                              height={20}
-                              fontSize={14}
-                              fontWeight={700}
-                              color="#a78bfa"
-                            />
-                          </div>
-                          <div className="tabular-nums mt-1 text-[11.5px] font-semibold text-[#b7adc9]">
-                            {lobby.seats.length}/{lobby.maxPlayers} players seated
-                            {lobby.fillWithBots ? ' · Bots fill' : ''}
-                            {lobby.started ? ' · In progress' : ''}
-                          </div>
-                        </div>
-
-                        {/* Read-only Map Row */}
-                        <div className="flex items-center gap-3 rounded-xl border border-[#34274f] bg-[#211834] p-2.5">
-                          <BoardMapMiniIcon mapId={guestMap.id} size={46} />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[10px] font-semibold tracking-wider text-[#9489b3] uppercase">
-                              Map
-                            </div>
-                            <div className="truncate text-sm font-bold text-white">
-                              {guestMap.label}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setPreviewMapId(guestMap.id)}
-                            className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#3e315c] bg-[#1a1329] px-2.5 text-[11px] font-bold text-[#c4b5fd] transition hover:border-[#7c5cff] hover:text-white"
-                            aria-label="Preview map"
-                          >
-                            <Eye size={14} />
-                            Preview
-                          </button>
-                        </div>
-
-                        {/* Read-only Teams Mode Row */}
-                        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#34274f] bg-[#211834] px-3.5 py-2.5">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329]">
-                              <Snowflake size={13} className="text-[#60a5fa]" />
-                              <Flame size={13} className="-ml-0.5 text-[#fb923c]" />
-                            </span>
-                            <div className="min-w-0">
-                              <div className="truncate text-xs font-bold text-[#f5f2ff]">
-                                Teams Mode
-                              </div>
-                              <div className="truncate text-[10.5px] text-[#9489b3]">
-                                Blue Ice vs Orange Fire · $0 rent
-                              </div>
-                            </div>
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-bold ${
-                              lobby.settings.teamsMode
-                                ? 'bg-[#6b4eff]/30 text-[#d8cfff]'
-                                : 'bg-[#1a1329] text-[#9489b3]'
-                            }`}
-                          >
-                            {lobby.settings.teamsMode ? 'On' : 'Off'}
-                          </span>
-                        </div>
-
-                        {/* Read-only Game Settings Row */}
-                        <button
-                          type="button"
-                          onClick={() => setShowSettingsModal(true)}
-                          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#211834] px-3.5 text-left transition hover:border-[#6b4eff]/75"
-                        >
-                          <span className="flex min-w-0 items-center gap-2 text-xs font-bold text-[#e6e0ff]">
-                            <Settings2 size={15} className="shrink-0 text-[#a78bfa]" />
-                            <span className="truncate">Game settings</span>
-                          </span>
-                          <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-[#9489b3]">
-                            <span className="max-w-[140px] truncate">{guestTags.join(' · ')}</span>
-                            <ChevronRight size={13} />
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={kickRemainingSec > 0 || lobby.settings.privateRoom || joiningRoom}
-                          onClick={handleJoinRoom}
-                          className="btn-violet mt-1 min-h-[46px] w-full rounded-xl px-4 text-sm font-bold disabled:opacity-45"
-                        >
-                          {kickRemainingSec > 0
-                            ? `Removed · Wait ${kickRemainingSec}s`
-                            : lobby.settings.privateRoom
-                              ? 'Private Room (Locked)'
-                              : joiningRoom
-                                ? 'Joining…'
-                                : lobby.started
-                                  ? 'Watch Match'
-                                  : 'Join Room'}
-                        </button>
-                      </div>
-                    );
-                  })() : (
-                    <div className="rounded-xl border border-[#34274f] bg-[#211834] p-5 text-center">
-                      <Users size={28} className="mx-auto text-[#a78bfa]" />
-                      <div className="mt-2.5 text-sm font-bold text-[#f5f2ff]">
-                        Waiting for host…
-                      </div>
-                      <p className="mt-1 text-xs leading-relaxed text-[#9489b3]">
-                        The room owner will open the lobby shortly. You&apos;ll join right here automatically.
-                      </p>
+                  <div className="rounded-xl border border-[#34274f] bg-[#211834] p-5 text-center">
+                    <Users size={28} className="mx-auto text-[#a78bfa]" />
+                    <div className="mt-2.5 text-sm font-bold text-[#f5f2ff]">
+                      Waiting for host…
                     </div>
-                  )}
+                    <p className="mt-1 text-xs leading-relaxed text-[#9489b3]">
+                      The room owner will open the lobby shortly. You&apos;ll join right here automatically.
+                    </p>
+                  </div>
                 </div>
               ) : (
                 <div className="mt-5 space-y-3">
@@ -1436,12 +1514,22 @@ export default function App() {
       {screen === 'LOBBY' && lobby && (() => {
         const lobbyMap =
           BOARD_MAPS.find((m) => m.id === lobby.settings.boardMap) ?? BOARD_MAPS[0];
+        const sortedSeatedIndices = lobby.seats
+          .map((s) => s.seatIndex)
+          .sort((a, b) => a - b);
+        const getSeatTeam = (seatIdx: number): 'ICE' | 'FIRE' | undefined => {
+          if (!lobby.settings.teamsMode) return undefined;
+          if (lobby.fillWithBots) return seatIdx % 2 === 0 ? 'ICE' : 'FIRE';
+          const occupiedOrder = sortedSeatedIndices.indexOf(seatIdx);
+          if (occupiedOrder >= 0) return occupiedOrder % 2 === 0 ? 'ICE' : 'FIRE';
+          return seatIdx % 2 === 0 ? 'ICE' : 'FIRE';
+        };
         return (
-          <div className="flex flex-1 flex-col items-center justify-center p-3 sm:p-4">
-            <div className="scroll-thin max-h-[88dvh] w-full max-w-[520px] overflow-y-auto rounded-2xl border border-[#34274f] bg-[#1a1329] p-4 shadow-2xl sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2f2347] pb-3">
-                <div className="font-f4t flex min-w-0 items-center gap-2 text-[14px] leading-[20px] font-bold">
-                  <span className="monopoly-logo-banner rounded-md px-2 py-0.5 text-[10px] font-black tracking-[0.08em] text-white uppercase">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden p-2.5 sm:p-3.5 [@media(max-height:520px)]:p-2">
+            <div className="flex max-h-full w-full max-w-[540px] flex-col overflow-hidden rounded-2xl border border-[#34274f] bg-[#1a1329] p-3.5 shadow-2xl sm:p-4 [@media(max-height:520px)]:p-3">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#2f2347] pb-2.5 [@media(max-height:520px)]:pb-2">
+                <div className="font-f4t flex min-w-0 items-center gap-1.5 text-[14px] leading-[20px] font-bold">
+                  <span className="monopoly-logo-banner mr-0.5 rounded-md px-2 py-0.5 text-[10px] font-black tracking-[0.08em] text-white uppercase">
                     Monopoly Game
                   </span>
                   <span className="inline-flex h-[20px] items-center leading-[20px] text-[#9489b3]">
@@ -1466,7 +1554,7 @@ export default function App() {
                         setAppearanceMode('LOBBY_PICK');
                         setShowAppearancePicker(true);
                       }}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#3e315c] bg-[#251b3a] px-2.5 text-xs font-bold text-[#e6e0ff] hover:border-[#7c5cff]"
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#3e315c] bg-[#251b3a] px-2.5 text-xs font-bold text-[#e6e0ff] transition hover:border-[#7c5cff]"
                     >
                       <Palette size={13} />
                       Color
@@ -1475,7 +1563,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleLeaveToTitle}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#3e315c] bg-[#251b3a] px-2.5 text-xs font-bold text-[#c5bde0] hover:text-white"
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#3e315c] bg-[#251b3a] px-2.5 text-xs font-bold text-[#c5bde0] transition hover:text-white"
                   >
                     <LogOut size={13} />
                     Leave
@@ -1483,228 +1571,266 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Compact Map + Rules Bar */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#221936] px-3 py-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <BoardMapMiniIcon mapId={lobbyMap.id} size={36} />
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-bold text-white">{lobbyMap.label}</div>
-                    <div className="tabular-nums text-[10.5px] text-[#9489b3]">
-                      {lobby.seats.length}/{lobby.maxPlayers} seated · ${lobby.settings.startingCash}
-                      {lobby.fillWithBots ? ' · Bots fill' : ''}
+              {/* Pinned Map + Teams Controls */}
+              <div className="shrink-0 space-y-2 pt-2.5 [@media(max-height:520px)]:space-y-1.5 [@media(max-height:520px)]:pt-2">
+                {/* Compact Map + Rules Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#221936] px-3 py-2 [@media(max-height:520px)]:py-1.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <BoardMapMiniIcon mapId={lobbyMap.id} size={36} />
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-white">{lobbyMap.label}</div>
+                      <div className="tabular-nums text-[10.5px] text-[#9489b3]">
+                        {lobby.seats.length}/{lobby.maxPlayers} seated · ${lobby.settings.startingCash}
+                        {lobby.fillWithBots ? ' · Bots fill' : ''}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewMapId(lobbyMap.id)}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329] text-[#c4b5fd] hover:border-[#7c5cff]"
-                    aria-label="Preview map"
-                  >
-                    <Eye size={14} />
-                  </button>
-                  {isOwner && (
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setShowMapPickerModal(true)}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#46366c] bg-[#2a1f45] px-2.5 text-[11px] font-bold text-[#f5f2ff] hover:border-[#7c5cff]"
+                      onClick={() => setPreviewMapId(lobbyMap.id)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329] text-[#c4b5fd] transition hover:border-[#7c5cff]"
+                      aria-label="Preview map"
                     >
-                      Map
-                      <ChevronRight size={12} />
+                      <Eye size={14} />
                     </button>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => setShowMapPickerModal(true)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#46366c] bg-[#2a1f45] px-2.5 text-[11px] font-bold text-[#f5f2ff] transition hover:border-[#7c5cff]"
+                      >
+                        Map
+                        <ChevronRight size={12} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowSettingsModal(true)}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#46366c] bg-[#2a1f45] px-2.5 text-[11px] font-bold text-[#f5f2ff] transition hover:border-[#7c5cff]"
+                    >
+                      <Settings2 size={13} />
+                      Settings
+                    </button>
+                  </div>
+                </div>
+
+                {/* Teams Mode Bar in Lobby */}
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#221936] px-3 py-2 [@media(max-height:520px)]:py-1.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#3e315c] bg-[#1a1329]">
+                      <Snowflake size={13} className="text-[#60a5fa]" />
+                      <Flame size={13} className="-ml-0.5 text-[#fb923c]" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-white">Teams Mode</div>
+                      <div className="truncate text-[10.5px] text-[#9489b3]">
+                        Blue Ice vs Orange Fire · $0 rent
+                      </div>
+                    </div>
+                  </div>
+                  {isOwner ? (
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={lobby.settings.teamsMode}
+                      aria-label="Teams Mode"
+                      onClick={() =>
+                        broadcastLobby({
+                          ...lobby,
+                          settings: { ...lobby.settings, teamsMode: !lobby.settings.teamsMode },
+                        })
+                      }
+                      className={`relative inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                        lobby.settings.teamsMode
+                          ? 'border-[#7d62ff] bg-[#6b4eff]'
+                          : 'border-[#3a2f56] bg-[#362c4f]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-sm transition-transform ${
+                          lobby.settings.teamsMode ? 'translate-x-[23px]' : 'translate-x-[3px]'
+                        }`}
+                      />
+                    </button>
+                  ) : (
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
+                        lobby.settings.teamsMode
+                          ? 'bg-[#6b4eff]/30 text-[#d8cfff]'
+                          : 'bg-[#1a1329] text-[#9489b3]'
+                      }`}
+                    >
+                      {lobby.settings.teamsMode ? 'On' : 'Off'}
+                    </span>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setShowSettingsModal(true)}
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#46366c] bg-[#2a1f45] px-2.5 text-[11px] font-bold text-[#f5f2ff] hover:border-[#7c5cff]"
-                  >
-                    <Settings2 size={13} />
-                    Settings
-                  </button>
                 </div>
               </div>
 
-              {/* Teams Mode Bar in Lobby */}
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#221936] px-3 py-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="inline-flex items-center gap-0.5">
-                    <Snowflake size={13} className="text-[#60a5fa]" />
-                    <Flame size={13} className="text-[#fb923c]" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-bold text-white">Teams Mode</div>
-                    <div className="truncate text-[10.5px] text-[#9489b3]">
-                      Blue Ice vs Orange Fire · $0 rent
+              {/* Scrollable Seats & Spectators */}
+              <div className="scroll-thin min-h-0 flex-1 overflow-y-auto pt-2.5 pb-2.5 [@media(max-height:520px)]:py-2">
+                {/* Seated Players */}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:520px)]:gap-1.5">
+                  {Array.from({ length: lobby.maxPlayers }).map((_, seatIdx) => {
+                    const seated = lobby.seats.find((s) => s.seatIndex === seatIdx);
+                    const mySeated = lobby.seats.some((s) => s.userId === myId);
+                    const seatTeam = getSeatTeam(seatIdx);
+                    const teamBorderClass =
+                      seatTeam === 'ICE'
+                        ? 'border-[#3b82f6]/45'
+                        : seatTeam === 'FIRE'
+                          ? 'border-[#f97316]/45'
+                          : 'border-[#34274f]';
+                    const teamBadge = seatTeam ? (
+                      <span
+                        className={`inline-flex h-5 shrink-0 items-center gap-0.5 rounded px-1.5 text-[9.5px] font-extrabold tracking-wide uppercase ${
+                          seatTeam === 'ICE'
+                            ? 'border border-[#3b82f6]/40 bg-[#3b82f6]/15 text-[#93c5fd]'
+                            : 'border border-[#f97316]/40 bg-[#f97316]/15 text-[#fdba74]'
+                        }`}
+                        title={seatTeam === 'ICE' ? 'Blue Ice Team' : 'Orange Fire Team'}
+                      >
+                        {seatTeam === 'ICE' ? <Snowflake size={10} /> : <Flame size={10} />}
+                        {seatTeam === 'ICE' ? 'Ice' : 'Fire'}
+                      </span>
+                    ) : null;
+
+                    return (
+                      <div
+                        key={seatIdx}
+                        className={`flex min-h-[50px] min-w-0 items-center justify-between gap-2 rounded-xl border bg-[#221936] px-3 py-2 [@media(max-height:520px)]:min-h-[46px] [@media(max-height:520px)]:py-1.5 ${teamBorderClass}`}
+                      >
+                        {seated ? (
+                          <>
+                            <div className="flex min-w-0 flex-1 items-center gap-2">
+                              <F4TAvatar
+                                userId={seated.userId}
+                                isBot={seated.isBot}
+                                color={seated.color}
+                                skin={seated.skin}
+                                label={`P${seatIdx + 1}`}
+                                size={28}
+                                inFree4Talk={inFree4Talk}
+                              />
+                              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                                <F4TName
+                                  userId={seated.userId}
+                                  isBot={seated.isBot}
+                                  fallbackName={seated.isBot ? `Bot ${seatIdx + 1}` : `Player ${seatIdx + 1}`}
+                                  inFree4Talk={inFree4Talk}
+                                  width={lobby.settings.teamsMode ? 88 : 116}
+                                  height={18}
+                                  fontSize={13}
+                                  fontWeight={700}
+                                  color="#f5f2ff"
+                                />
+                                {teamBadge}
+                              </div>
+                            </div>
+                            {seated.userId === lobby.hostId ? (
+                              <span
+                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#eab308]/55 bg-[#eab308]/15 text-[#facc15]"
+                                title="Host"
+                                aria-label="Host"
+                              >
+                                <Crown size={13} />
+                              </span>
+                            ) : isOwner && seated.userId !== myId ? (
+                              <button
+                                type="button"
+                                onClick={() => handleKick(seated.userId)}
+                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#ef4444]/40 bg-[#ef4444]/15 text-[#fecaca] transition hover:bg-[#ef4444]/30"
+                                title="Kick player (30s cooldown)"
+                                aria-label="Kick player"
+                              >
+                                <UserMinus size={13} />
+                              </button>
+                            ) : null}
+                          </>
+                        ) : (
+                          <div className="flex w-full min-w-0 items-center justify-between gap-2 text-xs text-[#9489b3]">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate">
+                                Seat {seatIdx + 1} · {lobby.fillWithBots ? 'Bot' : 'Open'}
+                              </span>
+                              {teamBadge}
+                            </div>
+                            {mySeated ? (
+                              <button
+                                type="button"
+                                onClick={() => handleSwapSeat(seatIdx)}
+                                className="min-h-[30px] shrink-0 rounded-md border border-[#45356a] bg-[#2c2144] px-2.5 text-[11px] font-bold whitespace-nowrap text-[#c4b5fd] transition hover:border-[#7c5cff]"
+                              >
+                                Move here
+                              </button>
+                            ) : (
+                              lobby.fillWithBots && <Bot size={14} className="shrink-0" />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Spectators List (Owner can kick spectators too) */}
+                {lobby.spectators.length > 0 && (
+                  <div className="mt-2.5 rounded-xl border border-[#2f2347] bg-[#160f25] p-2.5">
+                    <div className="mb-1.5 text-[10.5px] font-bold tracking-wider text-[#9489b3] uppercase">
+                      Spectators ({lobby.spectators.length})
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {lobby.spectators.map((specId) => (
+                        <div
+                          key={specId}
+                          className="flex items-center gap-1.5 rounded-lg border border-[#34274f] bg-[#221936] px-2 py-1"
+                        >
+                          <F4TAvatar
+                            userId={specId}
+                            color="#64748b"
+                            size={18}
+                            inFree4Talk={inFree4Talk}
+                          />
+                          <F4TName
+                            userId={specId}
+                            fallbackName="Viewer"
+                            inFree4Talk={inFree4Talk}
+                            width={76}
+                            height={16}
+                            fontSize={12}
+                            fontWeight={600}
+                            color="#d1c9e6"
+                          />
+                          {isOwner && specId !== myId && (
+                            <button
+                              type="button"
+                              onClick={() => handleKick(specId)}
+                              className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#ef4444]/40 text-[#fca5a5] hover:bg-[#ef4444]/20"
+                              title="Kick spectator (30s cooldown)"
+                              aria-label="Kick spectator"
+                            >
+                              <UserMinus size={10} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   </div>
-                </div>
-                {isOwner ? (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={lobby.settings.teamsMode}
-                    aria-label="Teams Mode"
-                    onClick={() =>
-                      broadcastLobby({
-                        ...lobby,
-                        settings: { ...lobby.settings, teamsMode: !lobby.settings.teamsMode },
-                      })
-                    }
-                    className={`relative inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
-                      lobby.settings.teamsMode
-                        ? 'border-[#7d62ff] bg-[#6b4eff]'
-                        : 'border-[#3a2f56] bg-[#362c4f]'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-sm transition-transform ${
-                        lobby.settings.teamsMode ? 'translate-x-[23px]' : 'translate-x-[3px]'
-                      }`}
-                    />
-                  </button>
-                ) : (
-                  <span
-                    className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
-                      lobby.settings.teamsMode
-                        ? 'bg-[#6b4eff]/30 text-[#d8cfff]'
-                        : 'bg-[#1a1329] text-[#9489b3]'
-                    }`}
-                  >
-                    {lobby.settings.teamsMode ? 'On' : 'Off'}
-                  </span>
                 )}
               </div>
 
-              {/* Seated Players */}
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {Array.from({ length: lobby.maxPlayers }).map((_, seatIdx) => {
-                  const seated = lobby.seats.find((s) => s.seatIndex === seatIdx);
-                  const mySeated = lobby.seats.some((s) => s.userId === myId);
-                  return (
-                    <div
-                      key={seatIdx}
-                      className="flex min-h-[50px] min-w-0 items-center justify-between gap-2 rounded-xl border border-[#34274f] bg-[#221936] px-3 py-2"
-                    >
-                      {seated ? (
-                        <>
-                          <div className="flex min-w-0 items-center gap-2">
-                            <F4TAvatar
-                              userId={seated.userId}
-                              isBot={seated.isBot}
-                              color={seated.color}
-                              skin={seated.skin}
-                              label={`P${seatIdx + 1}`}
-                              size={28}
-                              inFree4Talk={inFree4Talk}
-                            />
-                            <F4TName
-                              userId={seated.userId}
-                              isBot={seated.isBot}
-                              fallbackName={seated.isBot ? `Bot ${seatIdx + 1}` : `Player ${seatIdx + 1}`}
-                              inFree4Talk={inFree4Talk}
-                              width={102}
-                              height={18}
-                              fontSize={13}
-                              fontWeight={700}
-                              color="#f5f2ff"
-                            />
-                            {seated.userId === lobby.hostId && (
-                              <Crown size={13} className="shrink-0 text-[#eab308]" />
-                            )}
-                          </div>
-                          {isOwner && seated.userId !== myId && (
-                            <button
-                              type="button"
-                              onClick={() => handleKick(seated.userId)}
-                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#ef4444]/40 bg-[#ef4444]/15 text-[#fecaca] hover:bg-[#ef4444]/30"
-                              title="Kick player (30s cooldown)"
-                              aria-label="Kick player"
-                            >
-                              <UserMinus size={13} />
-                            </button>
-                          )}
-                        </>
-                      ) : (
-                        <div className="flex w-full items-center justify-between text-xs text-[#9489b3]">
-                          <span>
-                            Seat {seatIdx + 1} · {lobby.fillWithBots ? 'Bot' : 'Open'}
-                          </span>
-                          {mySeated ? (
-                            <button
-                              type="button"
-                              onClick={() => handleSwapSeat(seatIdx)}
-                              className="min-h-[30px] rounded-md border border-[#45356a] bg-[#2c2144] px-2.5 text-[11px] font-bold text-[#c4b5fd] hover:border-[#7c5cff]"
-                            >
-                              Move here
-                            </button>
-                          ) : (
-                            lobby.fillWithBots && <Bot size={14} />
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Spectators List (Owner can kick spectators too) */}
-              {lobby.spectators.length > 0 && (
-                <div className="mt-3 rounded-xl border border-[#2f2347] bg-[#160f25] p-2.5">
-                  <div className="mb-1.5 text-[10.5px] font-bold tracking-wider text-[#9489b3] uppercase">
-                    Spectators ({lobby.spectators.length})
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {lobby.spectators.map((specId) => (
-                      <div
-                        key={specId}
-                        className="flex items-center gap-1.5 rounded-lg border border-[#34274f] bg-[#221936] px-2 py-1"
-                      >
-                        <F4TAvatar
-                          userId={specId}
-                          color="#64748b"
-                          size={18}
-                          inFree4Talk={inFree4Talk}
-                        />
-                        <F4TName
-                          userId={specId}
-                          fallbackName="Viewer"
-                          inFree4Talk={inFree4Talk}
-                          width={76}
-                          height={16}
-                          fontSize={12}
-                          fontWeight={600}
-                          color="#d1c9e6"
-                        />
-                        {isOwner && specId !== myId && (
-                          <button
-                            type="button"
-                            onClick={() => handleKick(specId)}
-                            className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#ef4444]/40 text-[#fca5a5] hover:bg-[#ef4444]/20"
-                            title="Kick spectator (30s cooldown)"
-                            aria-label="Kick spectator"
-                          >
-                            <UserMinus size={10} />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="sticky bottom-0 -mx-4 mt-4 -mb-4 border-t border-[#2f2347]/80 bg-[#1a1329]/95 px-4 pt-3 pb-4 backdrop-blur-xs sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
+              <div className="shrink-0 border-t border-[#2f2347] bg-[#1a1329] pt-2.5 [@media(max-height:520px)]:pt-2">
                 {isOwner ? (
                   <button
                     type="button"
                     onClick={handleStartLobbyMatch}
-                    className="btn-violet inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl text-sm font-bold"
+                    className="btn-violet inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl text-sm font-bold [@media(max-height:520px)]:min-h-[40px]"
                   >
                     <Play size={16} strokeWidth={2.5} />
                     Start Match
                   </button>
                 ) : (
-                  <div className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#34274f] bg-[#221936] text-xs font-semibold text-[#9489b3]">
+                  <div className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#34274f] bg-[#221936] text-xs font-semibold text-[#9489b3] [@media(max-height:520px)]:min-h-[40px]">
                     Waiting for host to start…
                   </div>
                 )}
