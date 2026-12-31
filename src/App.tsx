@@ -1718,14 +1718,22 @@ export default function App() {
       {screen === 'GAME' && game && (
         <div className="flex h-full min-h-0 flex-col">
           {/* Ultra-minimal unobtrusive top utility icons */}
-          <header className="landscape-compact-header flex h-[34px] shrink-0 items-center justify-between px-3 sm:px-3">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-black tracking-[0.1em] text-[#a78bfa] uppercase sm:text-xs sm:tracking-[0.12em]">
+          <header className="landscape-compact-header flex h-[34px] shrink-0 items-center justify-between gap-1.5 px-2 sm:px-3">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+              <img
+                src="./icon.png"
+                alt="Monopoly Game"
+                width={20}
+                height={20}
+                className="h-5 w-5 shrink-0 rounded-[5px] object-contain"
+              />
+              <span className="whitespace-nowrap text-[10.5px] font-black tracking-[0.05em] text-[#a78bfa] uppercase sm:text-xs sm:tracking-[0.12em]">
                 MONOPOLY GAME
               </span>
               {game.settings.freeParkingJackpot && (
-                <span className="tabular-nums rounded-full bg-[#261c3d] px-2.5 py-0.5 text-[10.5px] font-bold text-[#4ade80]">
-                  Vacation pot ${game.freeParkingPot}
+                <span className="tabular-nums whitespace-nowrap rounded-full bg-[#261c3d] px-2 py-0.5 text-[10px] font-bold text-[#4ade80] sm:px-2.5 sm:text-[10.5px]">
+                  <span className="hidden sm:inline">Vacation pot </span>
+                  <span className="sm:hidden">Pot </span>${game.freeParkingPot}
                 </span>
               )}
             </div>
