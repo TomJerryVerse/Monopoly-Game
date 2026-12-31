@@ -1133,19 +1133,19 @@ export default function App() {
             </div>
             {currentPlayer ? (
               <div className="font-f4t flex items-center gap-1 text-[11px] leading-[15px] text-[#d1c9e6]">
+                <span className="inline-flex h-[15px] shrink-0 items-center leading-[15px]">Turn:</span>
                 <F4TName
                   userId={currentPlayer.id}
                   isBot={currentPlayer.isBot}
                   fallbackName={currentPlayer.name}
                   inFree4Talk={inFree4Talk}
-                  width={76}
+                  width={84}
                   height={15}
                   fontSize={11}
                   fontWeight={700}
                   color="#ffffff"
-                  textAlign="right"
+                  textAlign="left"
                 />
-                <span className="inline-flex h-[15px] shrink-0 items-center leading-[15px]">turn</span>
               </div>
             ) : (
               <div className="text-[11px] text-[#9489b3]">Ready</div>
