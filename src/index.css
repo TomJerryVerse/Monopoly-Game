@@ -417,48 +417,141 @@ body,
   text-orientation: mixed;
 }
 
+/* Unified responsive layout: right sidebar ONLY on desktop (>=1100px wide & >520px tall) */
+.game-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.game-sidebar-desktop {
+  display: none;
+}
+
+.game-mobile-chrome {
+  display: flex;
+  flex-direction: column;
+}
+
+.game-modal-overlay {
+  position: fixed;
+  inset: 0;
+}
+
+.board-center-desktop-only {
+  display: none;
+}
+
+.board-center-mobile-log {
+  display: flex;
+}
+
+.board-center-turn-desktop {
+  display: none;
+}
+
+.game-landscape-controls {
+  display: none;
+}
+
+.game-portrait-controls {
+  display: flex;
+}
+
+.game-board-stage {
+  padding: 2px 4px;
+}
+
+@media (min-width: 1100px) and (min-height: 521px) {
+  .game-layout {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 10px;
+    padding: 0 8px 8px;
+  }
+
+  .game-sidebar-desktop {
+    display: flex;
+    width: 288px;
+    flex-shrink: 0;
+  }
+
+  .game-mobile-chrome {
+    display: none !important;
+  }
+
+  .game-modal-overlay {
+    position: absolute;
+    inset: 0;
+  }
+
+  .board-center-desktop-only {
+    display: flex;
+  }
+
+  .board-center-turn-desktop {
+    display: flex;
+  }
+
+  .board-center-mobile-log {
+    display: none;
+  }
+
+  .game-board-stage {
+    padding: 0;
+  }
+}
+
+@media (min-width: 1320px) and (min-height: 521px) {
+  .game-sidebar-desktop {
+    width: 308px;
+  }
+}
+
+@keyframes sheetSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up {
+    animation: none !important;
+  }
+}
+
+/* Compact phone-landscape (< 1100px wide OR <= 520px tall): maximize board height, NO sidebar */
 @media (max-height: 520px) {
   .landscape-compact-header {
-    height: 34px !important;
+    height: 32px !important;
     padding-top: 2px !important;
     padding-bottom: 2px !important;
   }
-  .landscape-compact-pad {
-    padding: 4px 6px !important;
-    gap: 8px !important;
-  }
-  .landscape-game-main {
-    flex-direction: row !important;
-    align-items: stretch !important;
-  }
-  .landscape-mobile-panel {
-    width: 236px !important;
-    flex-shrink: 0 !important;
-    justify-content: flex-start !important;
-    min-height: 0 !important;
-    overflow: hidden !important;
-  }
-  .landscape-players-strip {
-    flex-direction: column !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    flex: 1 1 auto !important;
-    min-height: 0 !important;
-    padding-bottom: 0 !important;
-  }
-  .landscape-players-strip > * {
-    min-width: 0 !important;
-    width: 100% !important;
-  }
-  .landscape-action-row {
-    flex-direction: column !important;
-    gap: 6px !important;
-  }
-  .landscape-hide {
+  .board-center-mobile-log {
     display: none !important;
+  }
+  .game-portrait-controls {
+    display: none !important;
+  }
+  .game-landscape-controls {
+    display: flex !important;
   }
   .landscape-center-box {
     justify-content: center !important;
-    padding-top: 8px !important;
+    padding-top: 4px !important;
+  }
+  .game-board-stage {
+    padding: 2px 6px 4px !important;
   }
 }
+

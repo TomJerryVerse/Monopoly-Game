@@ -10,6 +10,7 @@ import {
   Eye,
   Flame,
   HandCoins,
+  Handshake,
   Home,
   Info,
   LogOut,
@@ -29,7 +30,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { BoardMapMiniIcon, CountryFlag, DieFace, EyeToken } from './components/BoardGlyphs';
-import { BoardView } from './components/BoardView';
+import { BoardView, TurnActionControls, TurnTimerPill } from './components/BoardView';
 import { F4TAvatar, F4TName } from './components/F4TIdentity';
 import {
   AppearancePickerModal,
@@ -178,7 +179,9 @@ export default function App() {
   const [showRules, setShowRules] = useState(false);
   const [showSoundStudio, setShowSoundStudio] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
-  const [showMobileDeeds, setShowMobileDeeds] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [mobileTradesOpen, setMobileTradesOpen] = useState(false);
+  const sheetTouchStartYRef = useRef<number | null>(null);
   const [muted, setMuted] = useState(isSoundMuted());
   const [toast, setToast] = useState<string | null>(null);
   const [banner, setBanner] = useState<BannerEvent | null>(null);
@@ -887,7 +890,8 @@ export default function App() {
     setSelectedSpace(null);
     setShowTradeModal(false);
     setConfirmResign(false);
-    setShowMobileDeeds(false);
+    setMobileSheetOpen(false);
+    setMobileTradesOpen(false);
     setDismissedTimeout(false);
     prevCashRef.current = {};
     setCashDeltas({});
@@ -1901,10 +1905,10 @@ export default function App() {
             </div>
           </header>
 
-          {/* Main Game Area: Large Square Board + Right Sidebar */}
-          <main className="landscape-compact-pad landscape-game-main flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-1.5 pb-1.5 lg:flex-row lg:items-stretch lg:gap-2.5 lg:px-2 lg:pb-2">
+          {/* Main Game Area: Large Square Board + Desktop-Only Right Sidebar */}
+          <main className="game-layout relative flex min-h-0 flex-1 overflow-hidden">
             {/* Square Dark Board + Board-Centered Popups */}
-            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [container-type:size]">
+            <div className="game-board-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [container-type:size]">
               <BoardView
                 game={game}
                 myId={myId}
@@ -1965,108 +1969,556 @@ export default function App() {
                 )}
             </div>
 
-            {/* Mobile Compact Bar (becomes Right Sidebar in phone landscape!) */}
-            <div className="landscape-mobile-panel flex shrink-0 flex-col gap-1.5 lg:hidden">
-              <div className="scroll-thin landscape-players-strip flex gap-1.5 overflow-x-auto pb-0.5">
-                {game.players.map((p) => {
-                  const isTurn = currentPlayer?.id === p.id && !p.bankrupt;
-                  return (
-                    <div
-                      key={p.id}
-                      className={`flex min-w-[132px] shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 ${
-                        isTurn
-                          ? 'border-[#7c5cff] bg-[#291e43]'
-                          : 'border-[#32264d] bg-[#1c152c]'
-                      } ${p.bankrupt ? 'opacity-40' : ''}`}
-                    >
-                      <F4TAvatar
-                        userId={p.id}
-                        isBot={p.isBot}
-                        color={p.color}
-                        skin={p.skin}
-                        label={p.name}
-                        size={22}
-                        inFree4Talk={inFree4Talk}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1">
-                          {game.settings.teamsMode && p.team && (
-                            <span
-                              className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ${
-                                p.team === 'ICE'
-                                  ? 'bg-[#38bdf8]/20 text-[#38bdf8]'
-                                  : 'bg-[#fb923c]/20 text-[#fb923c]'
-                              }`}
-                              title={p.team === 'ICE' ? 'Blue Ice Team' : 'Orange Fire Team'}
-                            >
-                              {p.team === 'ICE' ? <Snowflake size={9} /> : <Flame size={9} />}
+            {/* MOBILE & TABLET CONTROLS (NO right sidebar! Hidden on desktop >=1100px & >520px tall) */}
+            <div className="game-mobile-chrome shrink-0">
+              {/* PORTRAIT / NORMAL-HEIGHT: Floating Round Buttons + Center Timer + Expandable Bottom Sheet */}
+              <div className="game-portrait-controls relative flex-col">
+                {/* Floating Trades Popover (overlays cleanly without resizing/shifting the board) */}
+                {mobileTradesOpen && (
+                  <>
+                    <button
+                      type="button"
+                      className="fixed inset-0 z-30 bg-[#090512]/38"
+                      aria-label="Close trades menu"
+                      onClick={() => setMobileTradesOpen(false)}
+                    />
+                    <div className="animate-sheet-up absolute inset-x-3 bottom-full z-40 mx-auto mb-2 max-w-[520px] overflow-hidden rounded-2xl border border-[#3e315c] bg-[#1e1532]/98 shadow-[0_18px_46px_rgba(0,0,0,0.75)]">
+                      <div className="flex items-center justify-between px-4 py-3">
+                        <span className="text-sm font-bold text-[#d9d1f0]">Trades</span>
+                        {!isSpectator && myPlayer && !myPlayer.bankrupt && game.phase !== 'AUCTION' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileTradesOpen(false);
+                              setShowTradeModal(true);
+                            }}
+                            className="btn-violet inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold"
+                          >
+                            <Plus size={14} strokeWidth={2.6} />
+                            Create
+                          </button>
+                        )}
+                      </div>
+                      {game.tradeOffer ? (() => {
+                        const tf = getPlayerById(game, game.tradeOffer.fromId);
+                        const tt = getPlayerById(game, game.tradeOffer.toId);
+                        if (!tf || !tt) return null;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileTradesOpen(false);
+                              setDismissedTradeId(null);
+                            }}
+                            className="flex w-full items-center justify-center gap-2 border-t border-[#31254c] bg-[#241b3a] px-4 py-2.5 text-xs font-bold text-[#f0ebff] hover:bg-[#2d2248]"
+                          >
+                            <span className="flex min-w-0 items-center gap-1">
+                              <F4TAvatar userId={tf.id} isBot={tf.isBot} color={tf.color} skin={tf.skin} label={tf.name} size={16} inFree4Talk={inFree4Talk} />
+                              <F4TName userId={tf.id} isBot={tf.isBot} fallbackName={tf.name} inFree4Talk={inFree4Talk} width={88} height={16} fontSize={12} fontWeight={700} color="#e6e0f7" />
                             </span>
-                          )}
-                          <F4TName
-                            userId={p.id}
-                            isBot={p.isBot}
-                            fallbackName={p.name}
-                            inFree4Talk={inFree4Talk}
-                            width={game.settings.teamsMode ? 58 : 72}
-                            height={14}
-                            fontSize={11}
-                            fontWeight={700}
-                            color="#f5f2ff"
-                          />
+                            <span className="text-[#a78bfa]">↔</span>
+                            <span className="flex min-w-0 items-center gap-1">
+                              <F4TAvatar userId={tt.id} isBot={tt.isBot} color={tt.color} skin={tt.skin} label={tt.name} size={16} inFree4Talk={inFree4Talk} />
+                              <F4TName userId={tt.id} isBot={tt.isBot} fallbackName={tt.name} inFree4Talk={inFree4Talk} width={88} height={16} fontSize={12} fontWeight={700} color="#e6e0f7" />
+                            </span>
+                          </button>
+                        );
+                      })() : (
+                        <div className="border-t border-[#2f2349] px-4 py-2.5 text-center text-[11.5px] text-[#9489b3]">
+                          No active trades right now.
                         </div>
-                        <div className="tabular-nums text-[11px] font-bold text-[#e5dff7]">
-                          {p.bankrupt ? 'Out' : `$${p.cash}`}
+                      )}
+                    </div>
+                  </>
+                )}
+
+                {/* Floating Controls Row Directly Below the Board */}
+                <div className="relative z-40 mx-auto flex w-full max-w-[640px] items-center justify-between gap-2 px-3 pb-2.5 pt-1.5 sm:px-4">
+                  {/* Left: Players & My Properties Sheet Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileTradesOpen(false);
+                      setMobileSheetOpen((v) => !v);
+                    }}
+                    className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-[0_8px_22px_rgba(0,0,0,0.45)] transition active:scale-95 sm:h-12 sm:w-12 ${
+                      mobileSheetOpen
+                        ? 'border-[#8e75ff] bg-[#302350] text-white'
+                        : 'border-[#5a468c] bg-[#6b4eff] text-white hover:brightness-110'
+                    }`}
+                    aria-label="Players and properties"
+                    title="Players & properties"
+                  >
+                    {mobileSheetOpen ? <X size={20} strokeWidth={2.5} /> : <Users size={20} strokeWidth={2.2} />}
+                    {!mobileSheetOpen && myOwnedSpaces.length > 0 && (
+                      <span className="tabular-nums absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full border border-[#140e21] bg-[#34d399] px-1 text-[10px] font-black text-[#0f172a]">
+                        {myOwnedSpaces.length}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Center: Turn Timer Ring */}
+                  <div className="flex min-w-0 flex-1 items-center justify-center">
+                    {game.phase !== 'GAME_OVER' && currentPlayer && !currentPlayer.isBot && (
+                      <TurnTimerPill
+                        deadline={game.turnDeadline}
+                        isMyTurn={!isSpectator && currentPlayer.id === myId && !currentPlayer.bankrupt}
+                        isSpectator={isSpectator}
+                        turnTimeExtended={Boolean(game.turnTimeExtended)}
+                        targetId={currentPlayer.id}
+                        targetName={currentPlayer.name}
+                        onAction={dispatchAction}
+                        floating
+                      />
+                    )}
+                  </div>
+
+                  {/* Right: Trades Popover Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileSheetOpen(false);
+                      setMobileTradesOpen((v) => !v);
+                    }}
+                    className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-[0_8px_22px_rgba(0,0,0,0.45)] transition active:scale-95 sm:h-12 sm:w-12 ${
+                      mobileTradesOpen
+                        ? 'border-[#5a468c] bg-[#2a1f45] text-white'
+                        : 'border-[#5a468c] bg-[#6b4eff] text-white hover:brightness-110'
+                    }`}
+                    aria-label={mobileTradesOpen ? 'Close trades' : 'Trades'}
+                    title="Trades"
+                  >
+                    {mobileTradesOpen ? (
+                      <X size={20} strokeWidth={2.5} />
+                    ) : (
+                      <Handshake size={21} strokeWidth={2.1} />
+                    )}
+                    {!mobileTradesOpen && game.tradeOffer && (
+                      <span className="absolute top-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-[#1a1329] bg-[#facc15]" />
+                    )}
+                  </button>
+                </div>
+
+                {/* Docked Collapsed Bottom Sheet (Action Button + Horizontal Player Chips) */}
+                <div className="relative z-20 rounded-t-2xl border-t border-[#3b2d59] bg-[#1a1329]/98 px-3 pt-1.5 pb-[max(10px,env(safe-area-inset-bottom))] shadow-[0_-10px_32px_rgba(0,0,0,0.5)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileTradesOpen(false);
+                      setMobileSheetOpen(true);
+                    }}
+                    onTouchStart={(e) => {
+                      sheetTouchStartYRef.current = e.touches[0]?.clientY ?? null;
+                    }}
+                    onTouchEnd={(e) => {
+                      const startY = sheetTouchStartYRef.current;
+                      const endY = e.changedTouches[0]?.clientY ?? null;
+                      sheetTouchStartYRef.current = null;
+                      if (startY !== null && endY !== null && startY - endY > 24) {
+                        setMobileTradesOpen(false);
+                        setMobileSheetOpen(true);
+                      }
+                    }}
+                    className="mx-auto mb-2 flex h-4 w-full max-w-[140px] items-center justify-center"
+                    aria-label="Open players and properties sheet"
+                  >
+                    <span className="h-1 w-11 rounded-full bg-[#756896]" />
+                  </button>
+
+                  <div className="mx-auto w-full max-w-[460px]">
+                    <TurnActionControls
+                      game={game}
+                      myId={myId}
+                      inFree4Talk={inFree4Talk}
+                      isSpectator={isSpectator}
+                      onAction={dispatchAction}
+                      sheetMode
+                    />
+                  </div>
+
+                  {/* Compact Player Chips Strip */}
+                  <div className="scroll-thin mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:justify-center">
+                    {game.players.map((p) => {
+                      const isTurn = currentPlayer?.id === p.id && !p.bankrupt;
+                      const isHighlighted = highlightedPlayerId === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() =>
+                            setHighlightedPlayerId((cur) => (cur === p.id ? null : p.id))
+                          }
+                          style={
+                            isTurn || isHighlighted
+                              ? { borderColor: p.color, backgroundColor: `${p.color}22` }
+                              : undefined
+                          }
+                          className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-left transition ${
+                            isTurn || isHighlighted
+                              ? 'shadow-[0_0_12px_rgba(107,78,255,0.22)]'
+                              : 'border-[#33274e] bg-[#211834] hover:border-[#4e3e75]'
+                          } ${p.bankrupt ? 'opacity-40' : ''}`}
+                          title={p.name}
+                        >
+                          <div className="relative shrink-0">
+                            <F4TAvatar
+                              userId={p.id}
+                              isBot={p.isBot}
+                              color={p.color}
+                              skin={p.skin}
+                              label={p.name}
+                              size={24}
+                              inFree4Talk={inFree4Talk}
+                            />
+                            {game.settings.teamsMode && p.team && (
+                              <span
+                                className={`absolute -right-0.5 -bottom-0.5 flex h-3 w-3 items-center justify-center rounded-full border border-[#1a1329] ${
+                                  p.team === 'ICE'
+                                    ? 'bg-[#38bdf8] text-[#082f49]'
+                                    : 'bg-[#fb923c] text-[#431407]'
+                                }`}
+                              >
+                                {p.team === 'ICE' ? <Snowflake size={7} /> : <Flame size={7} />}
+                              </span>
+                            )}
+                          </div>
+                          <span className="tabular-nums text-[12px] font-extrabold text-white">
+                            {p.bankrupt ? 'Out' : `$${p.cash}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* PHONE LANDSCAPE (<1100px wide OR <=520px tall): Floating corner buttons ONLY, zero sidebar */}
+              <div className="game-landscape-controls pointer-events-none fixed inset-x-0 bottom-0 z-30 items-end justify-between px-3 pb-2.5">
+                <div className="pointer-events-auto flex flex-col items-start gap-2">
+                  {game.phase !== 'GAME_OVER' && currentPlayer && !currentPlayer.isBot && (
+                    <TurnTimerPill
+                      deadline={game.turnDeadline}
+                      isMyTurn={!isSpectator && currentPlayer.id === myId && !currentPlayer.bankrupt}
+                      isSpectator={isSpectator}
+                      turnTimeExtended={Boolean(game.turnTimeExtended)}
+                      targetId={currentPlayer.id}
+                      targetName={currentPlayer.name}
+                      onAction={dispatchAction}
+                      floating
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileTradesOpen(false);
+                      setMobileSheetOpen(true);
+                    }}
+                    className="relative inline-flex h-10 items-center gap-1.5 rounded-full border border-[#5a468c] bg-[#6b4eff] px-3.5 text-xs font-bold text-white shadow-lg"
+                  >
+                    <Users size={15} />
+                    <span>Players</span>
+                    {myOwnedSpaces.length > 0 && (
+                      <span className="tabular-nums rounded-full bg-[#34d399] px-1.5 py-0.5 text-[10px] font-black text-[#0f172a]">
+                        {myOwnedSpaces.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                <div className="pointer-events-auto flex flex-col items-end gap-2">
+                  <div className="max-w-[190px] rounded-xl border border-[#3a2d57] bg-[#1a1329]/92 p-2 shadow-xl backdrop-blur-xs">
+                    <TurnActionControls
+                      game={game}
+                      myId={myId}
+                      inFree4Talk={inFree4Talk}
+                      isSpectator={isSpectator}
+                      onAction={dispatchAction}
+                      sheetMode
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={game.phase === 'AUCTION' || isSpectator}
+                    onClick={() => setShowTradeModal(true)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#5a468c] bg-[#2a1f45] px-3.5 text-xs font-bold text-[#e6e0ff] shadow-lg disabled:opacity-40"
+                  >
+                    <Handshake size={15} />
+                    <span>Trade</span>
+                    {game.tradeOffer && <span className="h-2 w-2 rounded-full bg-[#facc15]" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* EXPANDED BOTTOM SHEET OVERLAY (Players Roster + Bankrupt + My Properties) */}
+              {mobileSheetOpen && (
+                <div className="fixed inset-0 z-50 flex flex-col justify-end bg-[#090512]/70 backdrop-blur-[1.5px]">
+                  <button
+                    type="button"
+                    className="flex-1"
+                    aria-label="Close sheet"
+                    onClick={() => setMobileSheetOpen(false)}
+                  />
+                  <div className="animate-sheet-up flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#443568] bg-[#171026] shadow-[0_-20px_60px_rgba(0,0,0,0.75)]">
+                    {/* Sheet Header + Drag Handle + Current Turn Action */}
+                    <div
+                      className="shrink-0 border-b border-[#2b2045] px-4 pt-2 pb-3"
+                      onTouchStart={(e) => {
+                        sheetTouchStartYRef.current = e.touches[0]?.clientY ?? null;
+                      }}
+                      onTouchEnd={(e) => {
+                        const startY = sheetTouchStartYRef.current;
+                        const endY = e.changedTouches[0]?.clientY ?? null;
+                        sheetTouchStartYRef.current = null;
+                        if (startY !== null && endY !== null && endY - startY > 36) {
+                          setMobileSheetOpen(false);
+                        }
+                      }}
+                    >
+                      <div className="relative mb-2 flex h-7 items-center justify-center">
+                        <button
+                          type="button"
+                          onClick={() => setMobileSheetOpen(false)}
+                          className="flex h-6 w-20 items-center justify-center"
+                          aria-label="Collapse sheet"
+                        >
+                          <span className="h-1 w-11 rounded-full bg-[#756896]" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMobileSheetOpen(false)}
+                          className="absolute top-1/2 right-0 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[#3f3160] bg-[#241b38] text-[#c5bde0] hover:text-white"
+                          aria-label="Close"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                      <div className="mx-auto max-w-[420px]">
+                        <TurnActionControls
+                          game={game}
+                          myId={myId}
+                          inFree4Talk={inFree4Talk}
+                          isSpectator={isSpectator}
+                          onAction={dispatchAction}
+                          sheetMode
+                        />
+                      </div>
+                    </div>
+
+                    {/* Scrollable Sheet Body */}
+                    <div className="scroll-thin flex-1 space-y-3 overflow-y-auto px-4 pt-3 pb-[max(18px,env(safe-area-inset-bottom))]">
+                      {/* Players Roster Card */}
+                      <div className="mx-auto max-w-[520px] rounded-xl border border-[#2f2449] bg-[#1f1632] p-2 shadow-xl">
+                        <div className="space-y-1">
+                          {game.players.map((p) => {
+                            const isTurn = currentPlayer?.id === p.id && !p.bankrupt;
+                            const isMe = p.id === myId;
+                            const isHostPlayer = p.id === lobby?.hostId;
+                            return (
+                              <div
+                                key={p.id}
+                                className={`relative flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 ${
+                                  isTurn ? 'bg-[#2c2146]' : ''
+                                } ${p.bankrupt ? 'opacity-35' : ''}`}
+                              >
+                                {isTurn && (
+                                  <span
+                                    className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-full"
+                                    style={{ backgroundColor: p.color }}
+                                  />
+                                )}
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <F4TAvatar userId={p.id} isBot={p.isBot} color={p.color} skin={p.skin} label={p.name} size={28} inFree4Talk={inFree4Talk} />
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    {game.settings.teamsMode && p.team && (
+                                      <span
+                                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
+                                          p.team === 'ICE'
+                                            ? 'bg-[#38bdf8]/20 text-[#38bdf8]'
+                                            : 'bg-[#fb923c]/20 text-[#fb923c]'
+                                        }`}
+                                      >
+                                        {p.team === 'ICE' ? <Snowflake size={10} /> : <Flame size={10} />}
+                                      </span>
+                                    )}
+                                    <F4TName userId={p.id} isBot={p.isBot} fallbackName={p.name} inFree4Talk={inFree4Talk} width={120} height={18} fontSize={13} fontWeight={isTurn ? 700 : 600} color={p.bankrupt ? '#9489b3' : '#f5f2ff'} />
+                                    {isMe && (
+                                      <button
+                                        type="button"
+                                        onClick={handleLeaveToTitle}
+                                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#46366c] text-[#9e93bd] hover:text-white"
+                                        title="Leave room"
+                                        aria-label="Leave room"
+                                      >
+                                        <LogOut size={11} />
+                                      </button>
+                                    )}
+                                    {isHostPlayer && <Crown size={13} className="shrink-0 text-[#eab308]" aria-label="Host" />}
+                                    {p.isBot && <Bot size={14} className="shrink-0 text-[#7d719c]" aria-label="Bot" />}
+                                    {inFree4Talk && isOwner && !isMe && !p.isBot && !p.bankrupt && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleKick(p.id)}
+                                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#ef4444]/40 text-[#fca5a5] hover:bg-[#ef4444]/20"
+                                        title="Kick player (30s cooldown)"
+                                      >
+                                        <UserMinus size={11} />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex shrink-0 flex-col items-end leading-tight">
+                                  <span className="tabular-nums text-[13px] font-bold text-[#f5f2ff]">
+                                    {p.bankrupt ? 'Out' : `$${p.cash}`}
+                                  </span>
+                                  {!p.bankrupt && cashDeltas[p.id] && (
+                                    <span
+                                      key={cashDeltas[p.id].key}
+                                      className={`animate-cash-delta tabular-nums text-[10.5px] font-bold ${
+                                        cashDeltas[p.id].amount >= 0 ? 'text-[#4ade80]' : 'text-[#f87171]'
+                                      }`}
+                                    >
+                                      {cashDeltas[p.id].amount >= 0
+                                        ? `+${cashDeltas[p.id].amount}`
+                                        : cashDeltas[p.id].amount}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Bankrupt + Create Trade quick row */}
+                      {!isSpectator && myPlayer && !myPlayer.bankrupt && (
+                        <div className="mx-auto flex max-w-[520px] items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            disabled={game.phase === 'AUCTION'}
+                            onClick={() => {
+                              setMobileSheetOpen(false);
+                              setShowTradeModal(true);
+                            }}
+                            className="btn-violet inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold disabled:opacity-40"
+                          >
+                            <Handshake size={14} />
+                            Create trade
+                          </button>
+                          {!confirmResign ? (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmResign(true)}
+                              className="btn-coral inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold"
+                            >
+                              <Play size={10} fill="currentColor" strokeWidth={0} />
+                              Bankrupt
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmResign(false);
+                                  setMobileSheetOpen(false);
+                                  dispatchAction({ type: 'DECLARE_BANKRUPTCY' });
+                                }}
+                                className="btn-crimson min-h-[34px] rounded-lg px-3 text-xs font-bold"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmResign(false)}
+                                className="min-h-[34px] rounded-lg border border-[#3e315c] bg-[#241b38] px-3 text-xs font-bold text-[#d1c9e6]"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* My Properties Card */}
+                      <div className="mx-auto max-w-[520px] overflow-hidden rounded-xl border border-[#2f2449] bg-[#1f1632] shadow-xl">
+                        <div className="border-b border-[#2c2144] px-4 py-2.5 text-center text-[13px] font-semibold text-[#c5bde0]">
+                          My properties ({myOwnedSpaces.length})
+                        </div>
+                        <div className="px-2 py-1.5">
+                          {!propTipDismissed && myOwnedSpaces.length > 0 && (
+                            <div className="mb-2 flex flex-col items-center gap-2 rounded-lg border border-[#3a2d57] bg-[#251b3b] px-3 py-2.5 text-center">
+                              <div className="flex items-center gap-1.5 text-[11px] leading-snug text-[#a99fc7]">
+                                <Info size={13} className="shrink-0 text-[#9c91bd]" />
+                                <span>Tap a property to upgrade, downgrade or sell it.</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPropTipDismissed(true);
+                                  try {
+                                    window.localStorage.setItem('monopoly_prop_tip_dismissed', '1');
+                                  } catch {
+                                    // ignore storage errors
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded-md border border-[#46376a] bg-[#2e2349] px-2.5 py-1 text-[11px] font-bold text-[#e6e0ff]"
+                              >
+                                <Check size={12} strokeWidth={2.6} />
+                                Got it
+                              </button>
+                            </div>
+                          )}
+
+                          {myOwnedSpaces.length === 0 ? (
+                            <div className="py-5 text-center text-xs text-[#6f648e]">
+                              Tap any tile on the board to view rents
+                            </div>
+                          ) : (
+                            myOwnedSpaces.map((s) => {
+                              const prop = game.properties[s.index];
+                              return (
+                                <button
+                                  key={s.index}
+                                  type="button"
+                                  onClick={() => {
+                                    setMobileSheetOpen(false);
+                                    setSelectedSpace(s.index);
+                                  }}
+                                  className="flex w-full items-center justify-between gap-2 border-b border-[#2c2144] px-2.5 py-2.5 text-left text-[13px] font-semibold text-[#ede8fc] last:border-b-0 hover:bg-[#2a1f42]"
+                                >
+                                  <span className="flex min-w-0 items-center gap-2.5">
+                                    {renderMiniDeedIcon(s, isWorldMap)}
+                                    <span className="truncate">{s.name}</span>
+                                  </span>
+                                  <span className="tabular-nums flex shrink-0 items-center gap-1 text-[12px] font-bold text-[#b8aed6]">
+                                    {prop.mortgaged ? (
+                                      <HandCoins size={15} className="text-[#9e94bc]" strokeWidth={2.1} />
+                                    ) : prop.houses === 5 ? (
+                                      <Building2 size={15} className="text-[#b8aed6]" strokeWidth={2.1} />
+                                    ) : prop.houses === 1 ? (
+                                      <Home size={14} className="text-[#b8aed6]" strokeWidth={2.2} />
+                                    ) : prop.houses > 1 ? (
+                                      <span className="inline-flex items-center gap-1">
+                                        <Home size={14} className="text-[#b8aed6]" strokeWidth={2.2} />
+                                        <span className="text-[11px] font-extrabold text-[#c4b5fd]">
+                                          × {prop.houses}
+                                        </span>
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                </button>
+                              );
+                            })
+                          )}
                         </div>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-              {!isSpectator && (
-                <div className="landscape-action-row flex gap-2">
-                  <button
-                    type="button"
-                    disabled={game.phase === 'AUCTION'}
-                    onClick={() => setShowTradeModal(true)}
-                    className="btn-violet min-h-[40px] flex-1 rounded-lg text-xs font-bold disabled:opacity-40"
-                  >
-                    + Create trade
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowMobileDeeds((v) => !v)}
-                    className="min-h-[40px] flex-1 rounded-lg border border-[#3a2d57] bg-[#1f1730] text-xs font-bold text-[#e2dbf7]"
-                  >
-                    My properties ({myOwnedSpaces.length})
-                  </button>
-                </div>
-              )}
-              {showMobileDeeds && (
-                <div className="scroll-thin max-h-[120px] space-y-1 overflow-y-auto rounded-xl border border-[#34274f] bg-[#1c142c] p-2">
-                  {myOwnedSpaces.length === 0 ? (
-                    <div className="text-center text-[11px] text-[#9489b3]">No properties yet.</div>
-                  ) : (
-                    myOwnedSpaces.map((s) => (
-                      <button
-                        key={s.index}
-                        type="button"
-                        onClick={() => setSelectedSpace(s.index)}
-                        className="flex w-full items-center justify-between rounded-lg bg-[#251b3a] px-2.5 py-1.5 text-xs font-bold text-white"
-                      >
-                        <span className="flex items-center gap-2 truncate">
-                          {renderMiniDeedIcon(s, isWorldMap)}
-                          <span className="truncate">{s.name}</span>
-                        </span>
-                        <span className="tabular-nums text-[11px] text-[#a78bfa]">${s.price}</span>
-                      </button>
-                    ))
-                  )}
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* DESKTOP RIGHT SIDEBAR */}
-            <aside className="hidden lg:flex w-[290px] xl:w-[308px] shrink-0 flex-col gap-2.5 overflow-hidden pt-0.5">
+            {/* DESKTOP RIGHT SIDEBAR (ONLY >=1100px wide AND >520px tall) */}
+            <aside className="game-sidebar-desktop flex-col gap-2.5 overflow-hidden pt-0.5">
               {/* 1. PLAYERS ROSTER CARD */}
               <div className="rounded-xl border border-[#2f2449] bg-[#1c142d] p-2 shadow-xl">
                 <div className="space-y-1">

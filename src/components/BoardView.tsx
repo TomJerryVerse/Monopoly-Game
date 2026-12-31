@@ -83,7 +83,7 @@ function formatTimer(ms: number): string {
 }
 
 /** Isolated countdown pill so the 250ms clock tick never re-renders the 40-tile board */
-const TurnTimerPill: React.FC<{
+export const TurnTimerPill: React.FC<{
   deadline: number;
   isMyTurn: boolean;
   isSpectator: boolean;
@@ -91,6 +91,7 @@ const TurnTimerPill: React.FC<{
   targetId: string;
   targetName: string;
   onAction: (action: GameAction) => void;
+  floating?: boolean;
 }> = ({
   deadline,
   isMyTurn,
@@ -99,6 +100,7 @@ const TurnTimerPill: React.FC<{
   targetId,
   targetName,
   onAction,
+  floating = false,
 }) => {
   const [now, setNow] = useState<number>(Date.now());
   useEffect(() => {
@@ -113,15 +115,24 @@ const TurnTimerPill: React.FC<{
   const showGiveTimeButton = !isSpectator && !isMyTurn && !turnTimeExtended;
 
   return (
-    <div className="relative z-10 -mb-[1.2cqw] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+    <div
+      className={`relative z-10 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 ${
+        floating ? '' : '-mb-[1.2cqw]'
+      }`}
+    >
       <div
-        className="flex items-center gap-1.5 rounded-full border px-2 py-0.5 backdrop-blur-xs sm:gap-2 sm:px-3 sm:py-1"
+        className={`flex items-center gap-2 rounded-full border backdrop-blur-xs ${
+          floating ? 'px-3.5 py-1.5 shadow-lg' : 'px-2.5 py-0.5 sm:px-3 sm:py-1'
+        }`}
         style={{
           borderColor: `${timerColor}66`,
-          backgroundColor: `${timerColor}1c`,
+          backgroundColor: floating ? '#1c142d' : `${timerColor}1c`,
         }}
       >
-        <svg viewBox="0 0 24 24" className="h-[15px] w-[15px] -rotate-90 sm:h-[20px] sm:w-[20px]">
+        <svg
+          viewBox="0 0 24 24"
+          className={`-rotate-90 ${floating ? 'h-[22px] w-[22px]' : 'h-[16px] w-[16px] sm:h-[20px] sm:w-[20px]'}`}
+        >
           <circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="2.8" />
           <circle
             cx="12"
@@ -135,7 +146,10 @@ const TurnTimerPill: React.FC<{
             strokeLinecap="round"
           />
         </svg>
-        <span className="tabular-nums text-[10.5px] font-extrabold sm:text-xs" style={{ color: timerColor }}>
+        <span
+          className={`tabular-nums font-extrabold ${floating ? 'text-sm' : 'text-[11px] sm:text-xs'}`}
+          style={{ color: timerColor }}
+        >
           {formatTimer(remainingMs)}
         </span>
       </div>
@@ -143,7 +157,9 @@ const TurnTimerPill: React.FC<{
         <button
           type="button"
           onClick={() => onAction({ type: 'EXTEND_TURN_TIME' })}
-          className="inline-flex items-center gap-1 rounded-full border border-[#564285] bg-[#2a1f45] px-2.5 py-0.5 text-[10px] font-bold text-[#e6e0ff] hover:bg-[#36285a] sm:gap-1.5 sm:px-3 sm:py-1 sm:text-[11px]"
+          className={`inline-flex items-center gap-1 rounded-full border border-[#564285] bg-[#2a1f45] font-bold text-[#e6e0ff] hover:bg-[#36285a] ${
+            floating ? 'min-h-[32px] px-3 text-[11px]' : 'px-2.5 py-0.5 text-[10px] sm:px-3 sm:py-1 sm:text-[11px]'
+          }`}
         >
           <Clock size={11} />
           +1 min
@@ -153,13 +169,248 @@ const TurnTimerPill: React.FC<{
         <button
           type="button"
           onClick={() => onAction({ type: 'GIVE_EXTRA_TIME', targetId })}
-          className="inline-flex items-center gap-1 rounded-full border border-[#564285] bg-[#2a1f45] px-2 py-0.5 text-[9.5px] font-bold text-[#d8ceff] hover:bg-[#36285a] sm:px-2.5 sm:py-1 sm:text-[10.5px]"
+          className={`inline-flex items-center gap-1 rounded-full border border-[#564285] bg-[#2a1f45] font-bold text-[#d8ceff] hover:bg-[#36285a] ${
+            floating ? 'min-h-[32px] px-3 text-[11px]' : 'px-2 py-0.5 text-[9.5px] sm:px-2.5 sm:py-1 sm:text-[10.5px]'
+          }`}
           title={`Give ${targetName} +1 min of extra time`}
         >
           <Clock size={10} />
           Give +1m
         </button>
       )}
+    </div>
+  );
+};
+
+/** Single-source-of-truth turn actions shared by Desktop board center & Mobile/Tablet bottom sheet */
+export const TurnActionControls: React.FC<{
+  game: GameState;
+  myId: string;
+  inFree4Talk: boolean;
+  isSpectator: boolean;
+  onAction: (action: GameAction) => void;
+  sheetMode?: boolean;
+}> = ({ game, myId, inFree4Talk, isSpectator, onAction, sheetMode = false }) => {
+  const current = getCurrentPlayer(game);
+  const isMyTurn = !isSpectator && current.id === myId && !current.bankrupt;
+  const boardSpaces = getBoardSpaces(game.settings.boardMap);
+  const activeSpace = boardSpaces[current.position];
+  const pendingDebt = game.pendingDebt;
+  const isMyDebt = !isSpectator && pendingDebt?.debtorId === myId;
+  const debtPlayer = pendingDebt ? getPlayerById(game, pendingDebt.debtorId) : undefined;
+  const pendingTax = game.pendingTax;
+  const isMyTax = !isSpectator && pendingTax?.playerId === myId;
+  const canAffordBuy = activeSpace?.price !== undefined && current.cash >= activeSpace.price;
+
+  if (game.phase === 'GAME_OVER') return null;
+
+  if (game.phase === 'DECIDE_TAX' && pendingTax) {
+    return (
+      <div
+        className={`flex w-full flex-col items-center gap-2 text-center ${
+          sheetMode
+            ? ''
+            : 'rounded-xl border border-[#3f3160] bg-[#1d152f]/95 p-3 shadow-xl'
+        }`}
+      >
+        <div className="text-xs font-extrabold text-[#f5f2ff]">Earnings Tax</div>
+        {isMyTax ? (
+          <div className="grid w-full grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => onAction({ type: 'PAY_TAX_CHOICE', choice: 'FLAT' })}
+              className="btn-violet tabular-nums min-h-[40px] rounded-lg px-2 text-xs font-extrabold"
+            >
+              Pay ${pendingTax.flatAmount}
+            </button>
+            <button
+              type="button"
+              onClick={() => onAction({ type: 'PAY_TAX_CHOICE', choice: 'PERCENT' })}
+              className="tabular-nums min-h-[40px] rounded-lg border border-[#4c3b75] bg-[#2a1f44] px-2 text-xs font-extrabold text-[#f5f2ff] hover:bg-[#36285a]"
+            >
+              10% (${pendingTax.percentAmount})
+            </button>
+          </div>
+        ) : (
+          <div className="text-xs text-[#9489b3]">Choosing tax payment…</div>
+        )}
+      </div>
+    );
+  }
+
+  if (game.phase === 'PAY_DEBT' && pendingDebt && debtPlayer) {
+    return (
+      <div
+        className={`flex w-full flex-col items-center gap-2 text-center ${
+          sheetMode
+            ? ''
+            : 'rounded-xl border border-[#ef4444]/55 bg-[#231426]/95 p-3 shadow-xl'
+        }`}
+      >
+        <div className="font-f4t inline-flex items-center gap-1.5 text-xs font-bold">
+          <ShieldAlert size={14} className="text-[#f87171]" />
+          <F4TName
+            userId={debtPlayer.id}
+            isBot={debtPlayer.isBot}
+            fallbackName={debtPlayer.name}
+            inFree4Talk={inFree4Talk}
+            width={82}
+            height={16}
+            fontSize={12}
+            fontWeight={700}
+            color="#fee2e2"
+            textAlign="right"
+          />
+          <span className="tabular-nums inline-flex h-[16px] shrink-0 items-center leading-[16px] text-[#f87171]">
+            owes ${pendingDebt.amount}
+          </span>
+        </div>
+        {isMyDebt && (
+          <div className="flex w-full gap-2">
+            <button
+              type="button"
+              disabled={debtPlayer.cash < pendingDebt.amount}
+              onClick={() => onAction({ type: 'SETTLE_DEBT' })}
+              className="btn-violet min-h-[40px] flex-1 rounded-lg text-xs font-extrabold disabled:opacity-35"
+            >
+              Pay ${pendingDebt.amount}
+            </button>
+            <button
+              type="button"
+              onClick={() => onAction({ type: 'DECLARE_BANKRUPTCY' })}
+              className="btn-coral min-h-[40px] flex-1 rounded-lg text-xs font-extrabold"
+            >
+              Bankrupt
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (game.phase === 'DECIDE_BUY' && activeSpace?.price) {
+    return isMyTurn ? (
+      <div className={`flex items-center justify-center gap-2 ${sheetMode ? 'w-full' : 'flex-wrap gap-2.5'}`}>
+        <button
+          type="button"
+          onClick={() => onAction({ type: 'DECLINE_PROPERTY' })}
+          className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[#564280] bg-[#362854] px-4 text-sm font-bold text-[#f0ebff] shadow-[0_4px_12px_rgba(0,0,0,0.28)] transition hover:bg-[#44336a] active:translate-y-px ${
+            sheetMode ? 'flex-1' : 'px-5'
+          }`}
+        >
+          {game.settings.auctionsEnabled && <Gavel size={16} strokeWidth={2.2} />}
+          {game.settings.auctionsEnabled ? 'Auction' : 'Skip'}
+        </button>
+        <button
+          type="button"
+          disabled={!canAffordBuy}
+          onClick={() => onAction({ type: 'BUY_PROPERTY' })}
+          className={`btn-violet tabular-nums inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold disabled:opacity-40 ${
+            sheetMode ? 'flex-[1.3]' : 'px-5'
+          }`}
+        >
+          <ShoppingCart size={16} strokeWidth={2.2} />
+          Buy for ${activeSpace.price}
+        </button>
+      </div>
+    ) : (
+      <div className="truncate text-center text-xs font-semibold text-[#b8add4]">
+        Deciding whether to buy {activeSpace.name}…
+      </div>
+    );
+  }
+
+  if (game.phase === 'ROLL' && isMyTurn) {
+    return (
+      <div className={`flex flex-col items-center gap-2 ${sheetMode ? 'w-full' : ''}`}>
+        <div className={`flex items-center justify-center gap-2 ${sheetMode ? 'w-full' : ''}`}>
+          <button
+            type="button"
+            onClick={() => onAction({ type: 'ROLL_DICE' })}
+            className={`${
+              game.extraTurnPending && !current.inJail
+                ? 'inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[#72bdff]/60 bg-[#2596ff] px-6 text-sm font-bold text-white shadow-[0_6px_18px_rgba(37,150,255,0.4)] transition hover:brightness-110 active:translate-y-px'
+                : 'btn-violet inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-6 text-sm font-bold'
+            } ${sheetMode ? 'w-full max-w-[340px]' : ''}`}
+          >
+            <Dices size={17} strokeWidth={2.2} />
+            {current.inJail
+              ? `Roll doubles (${current.jailTurns}/3)`
+              : game.extraTurnPending
+                ? 'Roll again'
+                : 'Roll the dice'}
+          </button>
+        </div>
+        {current.inJail && (
+          <div className="flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              disabled={current.cash < 50}
+              onClick={() => onAction({ type: 'PAY_JAIL_FINE' })}
+              className="rounded-md border border-[#46366c] bg-[#251b3b] px-3 py-1.5 text-[11px] font-bold text-[#e6e0ff] disabled:opacity-40"
+            >
+              Pay $50
+            </button>
+            {current.jailFreeCards > 0 && (
+              <button
+                type="button"
+                onClick={() => onAction({ type: 'USE_JAIL_CARD' })}
+                className="rounded-md border border-[#7c5cff]/60 bg-[#6b4eff]/20 px-3 py-1.5 text-[11px] font-bold text-[#d8ceff]"
+              >
+                Use Jail Card ({current.jailFreeCards})
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (game.phase === 'END_TURN' && isMyTurn) {
+    return (
+      <button
+        type="button"
+        onClick={() => onAction({ type: 'END_TURN' })}
+        className={`btn-violet inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-6 text-sm font-bold ${
+          sheetMode ? 'w-full max-w-[340px]' : ''
+        }`}
+      >
+        <Check size={17} strokeWidth={2.6} />
+        End turn
+      </button>
+    );
+  }
+
+  if (game.phase === 'AUCTION') {
+    return <div className="text-center text-xs font-bold text-[#c4b5fd]">Auction in progress…</div>;
+  }
+
+  return (
+    <div className="font-f4t flex items-center justify-center gap-1.5 text-[13px] font-semibold leading-[20px] text-[#e8e3f7]">
+      <F4TAvatar
+        userId={current.id}
+        isBot={current.isBot}
+        color={current.color}
+        skin={current.skin}
+        label={current.name}
+        size={20}
+        inFree4Talk={inFree4Talk}
+      />
+      <F4TName
+        userId={current.id}
+        isBot={current.isBot}
+        fallbackName={current.name}
+        inFree4Talk={inFree4Talk}
+        width={sheetMode ? 120 : 78}
+        height={20}
+        fontSize={13}
+        fontWeight={700}
+        color="#ffffff"
+        textAlign="center"
+      />
+      <span className="inline-flex h-[20px] shrink-0 items-center leading-[20px] text-[#c5bddb]">
+        is playing...
+      </span>
     </div>
   );
 };
@@ -274,13 +525,6 @@ export const BoardView: React.FC<BoardViewProps> = ({
   const current = getCurrentPlayer(game);
   const isMyTurn = !isSpectator && current.id === myId && !current.bankrupt;
   const boardSpaces = getBoardSpaces(game.settings.boardMap);
-  const activeSpace = boardSpaces[current.position];
-  const pendingDebt = game.pendingDebt;
-  const isMyDebt = !isSpectator && pendingDebt?.debtorId === myId;
-  const debtPlayer = pendingDebt ? getPlayerById(game, pendingDebt.debtorId) : undefined;
-  const pendingTax = game.pendingTax;
-  const isMyTax = !isSpectator && pendingTax?.playerId === myId;
-  const canAffordBuy = activeSpace?.price !== undefined && current.cash >= activeSpace.price;
 
   const activeCardSeq = game.lastCard?.seq ?? null;
   useEffect(() => {
@@ -1016,8 +1260,8 @@ export const BoardView: React.FC<BoardViewProps> = ({
 
         {/* OPEN DARK CENTER (NO heavy box!) */}
         <div
-          className={`landscape-center-box relative flex flex-col items-center overflow-hidden px-[2.5cqw] pb-[1cqw] transition-all ${
-            previewMode || isCompact4x4 ? 'justify-center pt-[2cqw]' : 'justify-center pt-[2.5cqw] sm:justify-start sm:pt-9'
+          className={`landscape-center-box relative flex flex-col items-center justify-center overflow-hidden px-[2.5cqw] pb-[1cqw] transition-all ${
+            previewMode || isCompact4x4 ? 'pt-[1.5cqw]' : 'pt-[1.5cqw]'
           } ${dimCenter ? 'opacity-45' : ''}`}
           style={{
             gridRow: isCompact4x4 ? '2 / 4' : is13x13 ? '2 / 13' : '2 / 11',
@@ -1048,17 +1292,19 @@ export const BoardView: React.FC<BoardViewProps> = ({
             </div>
           ) : (
             <>
-          {/* Isolated Turn Countdown Timer Ring + Ask for more time */}
+          {/* Isolated Turn Countdown Timer Ring — desktop center only (mobile/tablet sits cleanly under the board) */}
           {showTimerPill && (
-            <TurnTimerPill
-              deadline={game.turnDeadline}
-              isMyTurn={isMyTurn}
-              isSpectator={isSpectator}
-              turnTimeExtended={Boolean(game.turnTimeExtended)}
-              targetId={current.id}
-              targetName={current.name}
-              onAction={onAction}
-            />
+            <div className="board-center-turn-desktop">
+              <TurnTimerPill
+                deadline={game.turnDeadline}
+                isMyTurn={isMyTurn}
+                isSpectator={isSpectator}
+                turnTimeExtended={Boolean(game.turnTimeExtended)}
+                targetId={current.id}
+                targetName={current.name}
+                onAction={onAction}
+              />
+            </div>
           )}
 
           {/* Smooth Three.js rounded-edge 3D white dice pair */}
@@ -1069,192 +1315,34 @@ export const BoardView: React.FC<BoardViewProps> = ({
           />
 
           {game.doublesCount > 0 && game.phase === 'ROLL' && !current.inJail && isMyTurn && !rolling && (
-            <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-[#facc15]">
+            <div className="mt-1 flex items-center gap-1 text-[10.5px] font-bold text-[#facc15] sm:text-[11px]">
               <Sparkles size={12} />
               Doubles {game.doublesCount}/3 · 3rd sends to prison
             </div>
           )}
 
-          {/* Single Clean Contextual Action Area directly beneath dice (hides smoothly during roll) */}
+          {/* Contextual Action Area — desktop board center only (mobile/tablet lives in bottom sheet) */}
           <div
             key={`${game.phase}-${current.id}-${game.extraTurnPending ? 'x' : ''}`}
-            className={`mt-0.5 flex min-h-[44px] w-full max-w-[320px] flex-col items-center justify-center gap-2 transition-opacity duration-200 ${
+            className={`board-center-desktop-only mt-0.5 min-h-[44px] w-full max-w-[320px] flex-col items-center justify-center gap-2 transition-opacity duration-200 ${
               rolling ? 'pointer-events-none opacity-0' : 'animate-card-in opacity-100'
             }`}
           >
-            {game.phase === 'DECIDE_TAX' && pendingTax ? (
-              <div className="flex w-full flex-col items-center gap-2 rounded-xl border border-[#3f3160] bg-[#1d152f]/95 p-3 text-center shadow-xl">
-                <div className="text-xs font-extrabold text-[#f5f2ff]">Earnings Tax</div>
-                {isMyTax ? (
-                  <div className="grid w-full grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onAction({ type: 'PAY_TAX_CHOICE', choice: 'FLAT' })}
-                      className="btn-violet tabular-nums min-h-[38px] rounded-lg px-2 text-xs font-extrabold"
-                    >
-                      Pay ${pendingTax.flatAmount}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onAction({ type: 'PAY_TAX_CHOICE', choice: 'PERCENT' })}
-                      className="tabular-nums min-h-[38px] rounded-lg border border-[#4c3b75] bg-[#2a1f44] px-2 text-xs font-extrabold text-[#f5f2ff] hover:bg-[#36285a]"
-                    >
-                      10% (${pendingTax.percentAmount})
-                    </button>
-                  </div>
-                ) : (
-                  <div className="text-[11px] text-[#9489b3]">Choosing tax payment…</div>
-                )}
-              </div>
-            ) : game.phase === 'PAY_DEBT' && pendingDebt && debtPlayer ? (
-              <div className="flex w-full flex-col items-center gap-2 rounded-xl border border-[#ef4444]/55 bg-[#231426]/95 p-3 text-center shadow-xl">
-                <div className="font-f4t inline-flex items-center gap-1.5 text-xs font-bold">
-                  <ShieldAlert size={14} className="text-[#f87171]" />
-                  <F4TName
-                    userId={debtPlayer.id}
-                    isBot={debtPlayer.isBot}
-                    fallbackName={debtPlayer.name}
-                    inFree4Talk={inFree4Talk}
-                    width={84}
-                    height={16}
-                    fontSize={12}
-                    fontWeight={700}
-                    color="#fee2e2"
-                    textAlign="right"
-                  />
-                  <span className="tabular-nums inline-flex h-[16px] shrink-0 items-center leading-[16px] text-[#f87171]">
-                    owes ${pendingDebt.amount}
-                  </span>
-                </div>
-                {isMyDebt && (
-                  <div className="flex w-full gap-2">
-                    <button
-                      type="button"
-                      disabled={debtPlayer.cash < pendingDebt.amount}
-                      onClick={() => onAction({ type: 'SETTLE_DEBT' })}
-                      className="btn-violet min-h-[38px] flex-1 rounded-lg text-xs font-extrabold disabled:opacity-35"
-                    >
-                      Pay ${pendingDebt.amount}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onAction({ type: 'DECLARE_BANKRUPTCY' })}
-                      className="btn-coral min-h-[38px] flex-1 rounded-lg text-xs font-extrabold"
-                    >
-                      Bankrupt
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : game.phase === 'DECIDE_BUY' && activeSpace?.price ? (
-              isMyTurn ? (
-                <div className="flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => onAction({ type: 'DECLINE_PROPERTY' })}
-                    className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[#564280] bg-[#362854] px-5 text-sm font-bold text-[#f0ebff] shadow-[0_4px_12px_rgba(0,0,0,0.28)] transition hover:bg-[#44336a] active:translate-y-px"
-                  >
-                    {game.settings.auctionsEnabled && <Gavel size={16} strokeWidth={2.2} />}
-                    {game.settings.auctionsEnabled ? 'Auction' : 'Skip'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canAffordBuy}
-                    onClick={() => onAction({ type: 'BUY_PROPERTY' })}
-                    className="btn-violet tabular-nums inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-5 text-sm font-bold disabled:opacity-40"
-                  >
-                    <ShoppingCart size={16} strokeWidth={2.2} />
-                    Buy for ${activeSpace.price}
-                  </button>
-                </div>
-              ) : (
-                <div className="text-xs font-semibold text-[#b8add4]">
-                  Deciding whether to buy {activeSpace.name}…
-                </div>
-              )
-            ) : game.phase === 'ROLL' && isMyTurn ? (
-              <div className="flex flex-col items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onAction({ type: 'ROLL_DICE' })}
-                  className={
-                    game.extraTurnPending && !current.inJail
-                      ? 'inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[#72bdff]/60 bg-[#2596ff] px-6 text-sm font-bold text-white shadow-[0_6px_18px_rgba(37,150,255,0.4)] transition hover:brightness-110 active:translate-y-px'
-                      : 'btn-violet inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-6 text-sm font-bold'
-                  }
-                >
-                  <Dices size={17} strokeWidth={2.2} />
-                  {current.inJail
-                    ? `Roll doubles (${current.jailTurns}/3)`
-                    : game.extraTurnPending
-                      ? 'Roll again'
-                      : 'Roll the dice'}
-                </button>
-                {current.inJail && (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      disabled={current.cash < 50}
-                      onClick={() => onAction({ type: 'PAY_JAIL_FINE' })}
-                      className="rounded-md border border-[#46366c] bg-[#251b3b] px-3 py-1 text-[11px] font-bold text-[#e6e0ff] disabled:opacity-40"
-                    >
-                      Pay $50
-                    </button>
-                    {current.jailFreeCards > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => onAction({ type: 'USE_JAIL_CARD' })}
-                        className="rounded-md border border-[#7c5cff]/60 bg-[#6b4eff]/20 px-3 py-1 text-[11px] font-bold text-[#d8ceff]"
-                      >
-                        Use Jail Card ({current.jailFreeCards})
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : game.phase === 'END_TURN' && isMyTurn ? (
-              <button
-                type="button"
-                onClick={() => onAction({ type: 'END_TURN' })}
-                className="btn-violet inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-6 text-sm font-bold"
-              >
-                <Check size={17} strokeWidth={2.6} />
-                End turn
-              </button>
-            ) : game.phase === 'AUCTION' ? (
-              <div className="text-xs font-bold text-[#c4b5fd]">Auction in progress…</div>
-            ) : (
-              <div className="font-f4t flex items-center justify-center gap-1.5 text-[13px] font-semibold leading-[20px] text-[#e8e3f7]">
-                <F4TAvatar
-                  userId={current.id}
-                  isBot={current.isBot}
-                  color={current.color}
-                  skin={current.skin}
-                  label={current.name}
-                  size={20}
-                  inFree4Talk={inFree4Talk}
-                />
-                <F4TName
-                  userId={current.id}
-                  isBot={current.isBot}
-                  fallbackName={current.name}
-                  inFree4Talk={inFree4Talk}
-                  width={96}
-                  height={20}
-                  fontSize={13}
-                  fontWeight={700}
-                  color="#ffffff"
-                  textAlign="center"
-                />
-                <span className="inline-flex h-[20px] shrink-0 items-center leading-[20px] text-[#c5bddb]">
-                  is playing...
-                </span>
-              </div>
-            )}
+            <TurnActionControls
+              game={game}
+              myId={myId}
+              inFree4Talk={inFree4Talk}
+              isSpectator={isSpectator}
+              onAction={onAction}
+            />
           </div>
 
-          {/* Transparent Fading Live Activity Log Feed directly under action button */}
-          <div className={`landscape-hide pointer-events-none hidden w-full max-w-[400px] flex-col items-center gap-1 text-center sm:flex ${isCompact4x4 ? 'mt-2' : 'mt-4'}`}>
+          {/* Transparent Fading Live Activity Log Feed — visible on desktop (7 lines) & mobile/tablet portrait (4 compact lines) */}
+          <div
+            className={`board-center-desktop-only pointer-events-none w-full max-w-[400px] flex-col items-center gap-1 text-center ${
+              isCompact4x4 ? 'mt-2' : 'mt-3.5'
+            }`}
+          >
             {game.log.slice(0, isCompact4x4 ? 3 : 7).map((entry, idx) => {
               const actor = entry.actorId ? getPlayerById(game, entry.actorId) : undefined;
               const logSpace =
@@ -1300,11 +1388,34 @@ export const BoardView: React.FC<BoardViewProps> = ({
             })}
           </div>
 
+          <div
+            className={`board-center-mobile-log pointer-events-none mt-1.5 w-full max-w-[92%] flex-col items-center gap-0.5 text-center ${
+              isCompact4x4 ? 'hidden' : ''
+            }`}
+          >
+            {game.log.slice(0, 4).map((entry, idx) => {
+              const actor = entry.actorId ? getPlayerById(game, entry.actorId) : undefined;
+              const opacity = Math.max(0.28, 1 - idx * 0.22);
+              return (
+                <div
+                  key={entry.id}
+                  className={`flex max-w-full items-center justify-center gap-1 truncate text-[clamp(9px,2.5cqw,12px)] leading-tight ${
+                    idx === 0 ? 'font-bold text-white' : 'font-medium text-[#b9b0d4]'
+                  }`}
+                  style={{ opacity }}
+                >
+                  {actor && <EyeToken color={actor.color} skin={actor.skin} size={11} className="shrink-0" />}
+                  <span className="truncate">{entry.text}</span>
+                </div>
+              );
+            })}
+          </div>
+
           {/* Drawn Chance / Community Chest Card Reveal Overlay (auto-closes after 3s) */}
           {activeCard && (
             <div
               key={activeCard.seq}
-              className={`animate-card-in absolute inset-x-2 bottom-[3.2cqw] z-30 mx-auto max-w-[84%] overflow-hidden rounded-xl p-2 pb-2.5 text-white shadow-2xl sm:inset-x-auto sm:bottom-11 sm:left-1/2 sm:max-w-[290px] sm:-translate-x-1/2 sm:p-3 sm:pb-3.5 ${
+              className={`animate-card-in absolute inset-x-2 bottom-[2.5cqw] z-30 mx-auto max-w-[88%] overflow-hidden rounded-xl p-2 pb-2.5 text-white shadow-2xl sm:inset-x-auto sm:bottom-9 sm:left-1/2 sm:max-w-[290px] sm:-translate-x-1/2 sm:p-3 sm:pb-3.5 ${
                 activeCard.deck === 'CHANCE' ? 'chance-deck-card' : 'chest-deck-card'
               }`}
             >

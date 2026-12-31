@@ -585,12 +585,12 @@ export const TradeModal: React.FC<{
   // STEP 1: Select a player to trade with
   if (!partner) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#090512]/58 p-3 backdrop-blur-[1.5px] lg:absolute lg:inset-0">
+      <div className="game-modal-overlay z-50 flex items-center justify-center bg-[#090512]/58 p-3 backdrop-blur-[1.5px]">
         <div className="animate-modal-pop relative w-full max-w-[330px] rounded-2xl border border-[#34274f] bg-[#1d152e]/95 px-5 py-6 text-[#f5f2ff] shadow-2xl">
           <button
             type="button"
             onClick={onClose}
-            className="absolute -top-3 -right-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#45356a] bg-[#241b38] text-[#d1c9e6] hover:text-white"
+            className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#45356a] bg-[#241b38] text-[#d1c9e6] hover:text-white"
             aria-label="Close"
           >
             <X size={16} />
@@ -679,8 +679,8 @@ export const TradeModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#090512]/58 p-3 backdrop-blur-[1.5px] lg:absolute lg:inset-0">
-      <div className="animate-modal-pop scroll-thin relative max-h-[88dvh] w-full max-w-[560px] overflow-y-auto rounded-2xl border border-[#34274f] bg-[#1a1229]/95 px-5 py-5 text-[#f5f2ff] shadow-2xl">
+    <div className="game-modal-overlay z-50 flex items-center justify-center bg-[#090512]/58 p-2.5 backdrop-blur-[1.5px] sm:p-3">
+      <div className="animate-modal-pop scroll-thin relative max-h-[90dvh] w-full max-w-[560px] overflow-y-auto rounded-2xl border border-[#34274f] bg-[#1a1229]/95 px-3.5 py-4 text-[#f5f2ff] shadow-2xl sm:px-5 sm:py-5">
         <button
           type="button"
           onClick={onClose}
@@ -692,17 +692,17 @@ export const TradeModal: React.FC<{
 
         <h2 className="text-center text-sm font-semibold text-[#c5bde0]">Create a trade</h2>
 
-        <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-[1fr_28px_1fr] sm:items-stretch">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_22px_minmax(0,1fr)] items-stretch gap-1.5 sm:mt-5 sm:grid-cols-[1fr_28px_1fr] sm:gap-4">
           {/* LEFT: YOU */}
-          <div className="flex flex-col items-center">
-            <div className="flex items-center gap-2 text-sm font-bold text-white">
+          <div className="flex min-w-0 flex-col items-center">
+            <div className="flex max-w-full items-center gap-1.5 text-xs font-bold text-white sm:gap-2 sm:text-sm">
               <F4TAvatar
                 userId={me.id}
                 isBot={me.isBot}
                 color={me.color}
                 skin={me.skin}
                 label={me.name}
-                size={22}
+                size={20}
                 inFree4Talk={inFree4Talk}
               />
               <F4TName
@@ -710,15 +710,15 @@ export const TradeModal: React.FC<{
                 isBot={me.isBot}
                 fallbackName={me.name}
                 inFree4Talk={inFree4Talk}
-                width={118}
-                height={20}
-                fontSize={13}
+                width={96}
+                height={18}
+                fontSize={12}
                 fontWeight={700}
                 color="#ffffff"
               />
             </div>
 
-            <div className="mt-4 w-full px-1">
+            <div className="mt-3 w-full px-0.5 sm:mt-4 sm:px-1">
               <input
                 type="range"
                 min={0}
@@ -729,30 +729,30 @@ export const TradeModal: React.FC<{
                 className="trade-slider"
                 aria-label="Offer cash"
               />
-              <div className="mt-1 flex justify-between text-[11px] font-semibold text-[#9489b3]">
+              <div className="mt-1 flex justify-between text-[10.5px] font-semibold text-[#9489b3] sm:text-[11px]">
                 <span>0</span>
                 <span className="tabular-nums">{me.cash}</span>
               </div>
-              <div className="mt-2 flex justify-center">
-                <span className="tabular-nums rounded-full bg-[#6b4eff] px-3.5 py-0.5 text-xs font-extrabold text-white shadow">
+              <div className="mt-1.5 flex justify-center sm:mt-2">
+                <span className="tabular-nums rounded-full bg-[#6b4eff] px-3 py-0.5 text-[11px] font-extrabold text-white shadow sm:px-3.5 sm:text-xs">
                   {offerCash} $
                 </span>
               </div>
             </div>
 
             {me.jailFreeCards > 0 && (
-              <label className="mt-3 flex items-center gap-2 text-xs text-[#d1c9e6]">
+              <label className="mt-2.5 flex items-center gap-1.5 text-[11px] text-[#d1c9e6] sm:mt-3 sm:gap-2 sm:text-xs">
                 <input
                   type="checkbox"
                   checked={offerJail > 0}
                   onChange={(e) => setOfferJail(e.target.checked ? 1 : 0)}
                   className="accent-[#6b4eff]"
                 />
-                Include Jail Free card
+                Jail card
               </label>
             )}
 
-            <div className="scroll-thin mt-4 max-h-[170px] w-full space-y-2 overflow-y-auto">
+            <div className="scroll-thin mt-3 max-h-[168px] w-full space-y-1.5 overflow-y-auto sm:mt-4 sm:space-y-2">
               {myTradable.map((s) => {
                 const selected = offerProps.includes(s.index);
                 return (
@@ -760,20 +760,20 @@ export const TradeModal: React.FC<{
                     key={s.index}
                     type="button"
                     onClick={() => toggle(offerProps, setOfferProps, s.index)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${
+                    className={`flex w-full items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition sm:gap-2 sm:px-3 sm:py-2 sm:text-xs ${
                       selected
                         ? 'border-[#8e75ff] bg-[#6b4eff] text-white shadow-md'
                         : 'border-[#3e315c] bg-[#241b36] text-[#e8e3f7] hover:border-[#6b4eff]'
                     }`}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                       {renderPropertyRowIcon(s, isWorldMap)}
                       <span className="truncate">{s.name}</span>
                       {game.properties[s.index].mortgaged && (
-                        <span className="text-[10px] font-black text-[#fca5a5]">M</span>
+                        <span className="text-[9.5px] font-black text-[#fca5a5]">M</span>
                       )}
                     </span>
-                    <span className="tabular-nums shrink-0 opacity-85">${s.price}</span>
+                    <span className="tabular-nums shrink-0 text-[10.5px] opacity-85 sm:text-xs">${s.price}</span>
                   </button>
                 );
               })}
@@ -781,21 +781,21 @@ export const TradeModal: React.FC<{
           </div>
 
           {/* VERTICAL GRADIENT DIVIDER */}
-          <div className="hidden flex-col items-center sm:flex">
-            <ArrowLeftRight size={15} className="shrink-0 text-[#c5bde0]" />
+          <div className="flex flex-col items-center">
+            <ArrowLeftRight size={13} className="shrink-0 text-[#c5bde0] sm:h-[15px] sm:w-[15px]" />
             <div className="mt-2 w-[2px] flex-1 rounded-full bg-gradient-to-b from-[#4f3b86] via-[#2b2048] to-transparent" />
           </div>
 
           {/* RIGHT: PARTNER */}
-          <div className="flex flex-col items-center">
-            <div className="flex items-center gap-2 text-sm font-bold text-white">
+          <div className="flex min-w-0 flex-col items-center">
+            <div className="flex max-w-full items-center gap-1.5 text-xs font-bold text-white sm:gap-2 sm:text-sm">
               <F4TAvatar
                 userId={partner.id}
                 isBot={partner.isBot}
                 color={partner.color}
                 skin={partner.skin}
                 label={partner.name}
-                size={22}
+                size={20}
                 inFree4Talk={inFree4Talk}
               />
               <F4TName
@@ -803,15 +803,15 @@ export const TradeModal: React.FC<{
                 isBot={partner.isBot}
                 fallbackName={partner.name}
                 inFree4Talk={inFree4Talk}
-                width={118}
-                height={20}
-                fontSize={13}
+                width={96}
+                height={18}
+                fontSize={12}
                 fontWeight={700}
                 color="#ffffff"
               />
             </div>
 
-            <div className="mt-4 w-full px-1">
+            <div className="mt-3 w-full px-0.5 sm:mt-4 sm:px-1">
               <input
                 type="range"
                 min={0}
@@ -822,30 +822,30 @@ export const TradeModal: React.FC<{
                 className="trade-slider"
                 aria-label="Request cash"
               />
-              <div className="mt-1 flex justify-between text-[11px] font-semibold text-[#9489b3]">
+              <div className="mt-1 flex justify-between text-[10.5px] font-semibold text-[#9489b3] sm:text-[11px]">
                 <span>0</span>
                 <span className="tabular-nums">{partner.cash}</span>
               </div>
-              <div className="mt-2 flex justify-center">
-                <span className="tabular-nums rounded-full bg-[#6b4eff] px-3.5 py-0.5 text-xs font-extrabold text-white shadow">
+              <div className="mt-1.5 flex justify-center sm:mt-2">
+                <span className="tabular-nums rounded-full bg-[#6b4eff] px-3 py-0.5 text-[11px] font-extrabold text-white shadow sm:px-3.5 sm:text-xs">
                   {requestCash} $
                 </span>
               </div>
             </div>
 
             {partner.jailFreeCards > 0 && (
-              <label className="mt-3 flex items-center gap-2 text-xs text-[#d1c9e6]">
+              <label className="mt-2.5 flex items-center gap-1.5 text-[11px] text-[#d1c9e6] sm:mt-3 sm:gap-2 sm:text-xs">
                 <input
                   type="checkbox"
                   checked={requestJail > 0}
                   onChange={(e) => setRequestJail(e.target.checked ? 1 : 0)}
                   className="accent-[#6b4eff]"
                 />
-                Request Jail Free card
+                Jail card
               </label>
             )}
 
-            <div className="scroll-thin mt-4 max-h-[170px] w-full space-y-2 overflow-y-auto">
+            <div className="scroll-thin mt-3 max-h-[168px] w-full space-y-1.5 overflow-y-auto sm:mt-4 sm:space-y-2">
               {partnerTradable.map((s) => {
                 const selected = requestProps.includes(s.index);
                 return (
@@ -853,20 +853,20 @@ export const TradeModal: React.FC<{
                     key={s.index}
                     type="button"
                     onClick={() => toggle(requestProps, setRequestProps, s.index)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-bold transition ${
+                    className={`flex w-full items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition sm:gap-2 sm:px-3 sm:py-2 sm:text-xs ${
                       selected
                         ? 'border-[#8e75ff] bg-[#6b4eff] text-white shadow-md'
                         : 'border-[#3e315c] bg-[#241b36] text-[#e8e3f7] hover:border-[#6b4eff]'
                     }`}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                       {renderPropertyRowIcon(s, isWorldMap)}
                       <span className="truncate">{s.name}</span>
                       {game.properties[s.index].mortgaged && (
-                        <span className="text-[10px] font-black text-[#fca5a5]">M</span>
+                        <span className="text-[9.5px] font-black text-[#fca5a5]">M</span>
                       )}
                     </span>
-                    <span className="tabular-nums shrink-0 opacity-85">${s.price}</span>
+                    <span className="tabular-nums shrink-0 text-[10.5px] opacity-85 sm:text-xs">${s.price}</span>
                   </button>
                 );
               })}
@@ -924,7 +924,7 @@ export const PropertyModal: React.FC<{
 
   return (
     <div
-      className="scroll-thin fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#090512]/55 p-3 backdrop-blur-[1.5px] lg:absolute lg:inset-0"
+      className="scroll-thin game-modal-overlay z-50 flex items-center justify-center overflow-y-auto bg-[#090512]/55 p-3 backdrop-blur-[1.5px]"
       onClick={onClose}
     >
       <div
@@ -1252,7 +1252,7 @@ export const AuctionModal: React.FC<{
   };
 
   return (
-    <div className="scroll-thin fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#090512]/62 p-3 backdrop-blur-[2px] lg:absolute lg:inset-0">
+    <div className="scroll-thin game-modal-overlay z-50 flex items-center justify-center overflow-y-auto bg-[#090512]/62 p-3 backdrop-blur-[2px]">
       <div className="animate-modal-pop my-auto w-full max-w-[540px] rounded-2xl border border-[#34274f] bg-[#140d21]/95 px-5 py-5 text-[#f5f2ff] shadow-[0_24px_80px_rgba(0,0,0,0.75)] sm:px-7 sm:py-6">
         <div className="text-center text-xs font-medium text-[#9e93bd]">Auction</div>
 
@@ -1601,7 +1601,7 @@ export const IncomingTradeBanner: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#090512]/72 p-3 backdrop-blur-[2px] lg:absolute lg:inset-0">
+    <div className="game-modal-overlay z-40 flex items-center justify-center bg-[#090512]/72 p-3 backdrop-blur-[2px]">
       <div className="animate-modal-pop relative w-full max-w-[470px] rounded-2xl border border-[#362854] bg-[#191227] px-6 py-5 text-[#f5f2ff] shadow-[0_24px_64px_rgba(0,0,0,0.78)]">
         {onClose && (
           <button

@@ -513,7 +513,7 @@ export const Dice3DPair: React.FC<Dice3DPairProps> = ({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      if (!rollingActive) drawSingle();
+      renderer.render(scene, camera);
     };
 
     sceneCtxRef.current = { triggerRoll, resize };
