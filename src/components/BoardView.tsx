@@ -1488,16 +1488,13 @@ export const BoardView: React.FC<BoardViewProps> = ({
                 entry.spaceIndex !== undefined ? boardSpaces[entry.spaceIndex] : undefined;
               const opacity = Math.max(0.24, 1 - idx * 0.13);
               const textColor = idx === 0 ? '#ffffff' : '#b9b0d4';
-              const isRealActorPrefix = Boolean(
+              const isActorPrefix = Boolean(
                 inFree4Talk &&
                   actor &&
-                  !actor.isBot &&
-                  !actor.id.startsWith('local-') &&
-                  !actor.id.startsWith('bot-') &&
                   actor.name &&
                   entry.text.startsWith(`${actor.name} `)
               );
-              const displayBody = isRealActorPrefix && actor
+              const displayBody = isActorPrefix && actor
                 ? entry.text.slice(actor.name.length + 1)
                 : entry.text;
 
@@ -1578,13 +1575,13 @@ export const BoardView: React.FC<BoardViewProps> = ({
                   <div
                     key={entry.id}
                     className={`grid w-full items-center gap-1.5 text-left text-[11px] leading-[15px] ${
-                      isRealActorPrefix && actor
+                      isActorPrefix && actor
                         ? 'grid-cols-[13px_68px_minmax(0,1fr)]'
                         : 'grid-cols-1 justify-items-center text-center'
                     } ${idx === 0 ? 'font-bold text-white' : 'font-medium text-[#b9b0d4]'}`}
                     style={{ opacity }}
                   >
-                    {isRealActorPrefix && actor ? (
+                    {isActorPrefix && actor ? (
                       <>
                         <EyeToken color={actor.color} skin={actor.skin} size={13} className="shrink-0" />
                         <F4TName
@@ -1635,16 +1632,13 @@ export const BoardView: React.FC<BoardViewProps> = ({
               const actor = entry.actorId ? getPlayerById(game, entry.actorId) : undefined;
               const opacity = Math.max(0.32, 1 - idx * 0.22);
               const textColor = idx === 0 ? '#ffffff' : '#b9b0d4';
-              const isRealActorPrefix = Boolean(
+              const isActorPrefix = Boolean(
                 inFree4Talk &&
                   actor &&
-                  !actor.isBot &&
-                  !actor.id.startsWith('local-') &&
-                  !actor.id.startsWith('bot-') &&
                   actor.name &&
                   entry.text.startsWith(`${actor.name} `)
               );
-              const displayBody = isRealActorPrefix && actor
+              const displayBody = isActorPrefix && actor
                 ? entry.text.slice(actor.name.length + 1)
                 : entry.text;
 
@@ -1687,7 +1681,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
                 });
               };
 
-              if (inFree4Talk && isRealActorPrefix && actor) {
+              if (inFree4Talk && isActorPrefix && actor) {
                 return (
                   <div
                     key={entry.id}
