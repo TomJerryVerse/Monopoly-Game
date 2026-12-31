@@ -5,6 +5,7 @@ import { applyGameAction, createInitialGameState } from './engine';
 import { PLAYER_COLORS, TOKEN_SHAPES } from './boardData';
 
 test('DEFAULT_GAME_SETTINGS enables all gameplay rules and defaults starting cash to $2000', () => {
+  assert.equal(DEFAULT_GAME_SETTINGS.maxPlayers, 2);
   assert.equal(DEFAULT_GAME_SETTINGS.startingCash, 2000);
   assert.equal(DEFAULT_GAME_SETTINGS.doubleRentFullSet, true);
   assert.equal(DEFAULT_GAME_SETTINGS.freeParkingJackpot, true);

@@ -150,7 +150,7 @@ export interface GameSettings {
 }
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
-  maxPlayers: 6,
+  maxPlayers: 2,
   privateRoom: false,
   allowBots: true,
   teamsMode: false,

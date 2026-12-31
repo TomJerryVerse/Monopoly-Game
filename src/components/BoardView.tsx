@@ -407,20 +407,22 @@ export const TurnActionControls: React.FC<{
 
   if (game.phase === 'END_TURN' && isMyTurn) {
     return (
-      <button
-        type="button"
-        onClick={() => onAction({ type: 'END_TURN' })}
-        className={`btn-violet inline-flex items-center justify-center rounded-lg font-bold ${
-          compact
-            ? 'min-h-[38px] w-full gap-1.5 px-2.5 text-xs whitespace-nowrap'
-            : sheetMode
-              ? 'min-h-[42px] w-full max-w-[340px] gap-2 px-6 text-sm'
-              : 'min-h-[42px] gap-2 px-6 text-sm'
-        }`}
-      >
-        <Check size={compact ? 14 : 17} strokeWidth={2.6} className="shrink-0" />
-        End turn
-      </button>
+      <div className={sheetMode ? 'flex w-full items-center justify-center' : 'flex items-center justify-center'}>
+        <button
+          type="button"
+          onClick={() => onAction({ type: 'END_TURN' })}
+          className={`btn-violet inline-flex items-center justify-center rounded-lg font-bold ${
+            compact
+              ? 'min-h-[38px] w-full gap-1.5 px-2.5 text-xs whitespace-nowrap'
+              : sheetMode
+                ? 'min-h-[42px] w-full max-w-[340px] gap-2 px-6 text-sm'
+                : 'min-h-[42px] gap-2 px-6 text-sm'
+          }`}
+        >
+          <Check size={compact ? 14 : 17} strokeWidth={2.6} className="shrink-0" />
+          End turn
+        </button>
+      </div>
     );
   }
 
@@ -448,12 +450,12 @@ export const TurnActionControls: React.FC<{
         isBot={current.isBot}
         fallbackName={current.name}
         inFree4Talk={inFree4Talk}
-        width={compact ? 64 : sheetMode ? 120 : 78}
+        width={compact ? 62 : sheetMode ? 78 : 74}
         height={compact ? 16 : 20}
         fontSize={compact ? 11 : 13}
         fontWeight={700}
         color="#ffffff"
-        textAlign="center"
+        textAlign="right"
       />
       <span
         className={`inline-flex shrink-0 items-center text-[#c5bddb] ${
@@ -918,12 +920,12 @@ export const BoardView: React.FC<BoardViewProps> = ({
                 <div
                   className={`animate-owner-bar pointer-events-none absolute z-10 flex items-center justify-center ${
                     pos.side === 'top'
-                      ? 'inset-x-0 top-0 h-[24%] rounded-t-[clamp(4px,1.2cqw,10px)] rounded-b-[clamp(2px,0.6cqw,5px)]'
+                      ? 'inset-x-0 top-0 h-[20%] rounded-t-[clamp(4px,1.2cqw,10px)] rounded-b-[clamp(2px,0.6cqw,5px)]'
                       : pos.side === 'bottom'
-                        ? 'inset-x-0 bottom-0 h-[24%] rounded-b-[clamp(4px,1.2cqw,10px)] rounded-t-[clamp(2px,0.6cqw,5px)]'
+                        ? 'inset-x-0 bottom-0 h-[20%] rounded-b-[clamp(4px,1.2cqw,10px)] rounded-t-[clamp(2px,0.6cqw,5px)]'
                         : pos.side === 'right'
-                          ? 'inset-y-0 right-0 w-[23%] flex-col rounded-r-[clamp(4px,1.2cqw,10px)] rounded-l-[clamp(2px,0.6cqw,5px)]'
-                          : 'inset-y-0 left-0 w-[23%] flex-col rounded-l-[clamp(4px,1.2cqw,10px)] rounded-r-[clamp(2px,0.6cqw,5px)]'
+                          ? 'inset-y-0 right-0 w-[19%] flex-col rounded-r-[clamp(4px,1.2cqw,10px)] rounded-l-[clamp(2px,0.6cqw,5px)]'
+                          : 'inset-y-0 left-0 w-[19%] flex-col rounded-l-[clamp(4px,1.2cqw,10px)] rounded-r-[clamp(2px,0.6cqw,5px)]'
                   }`}
                   style={{
                     backgroundColor: owner!.color,
@@ -1321,7 +1323,19 @@ export const BoardView: React.FC<BoardViewProps> = ({
                   )}
                 </>
               ) : playersHere.length > 0 ? (
-                <div className="pointer-events-none absolute inset-0 z-[25] flex flex-wrap items-center justify-center -space-x-[0.8cqw] p-[2px]">
+                <div
+                  className={`pointer-events-none absolute inset-0 z-[25] flex flex-wrap -space-x-[0.8cqw] p-[2px] ${
+                    pos.side === 'top'
+                      ? 'items-end justify-center pb-[4%]'
+                      : pos.side === 'bottom'
+                        ? 'items-start justify-center pt-[4%]'
+                        : pos.side === 'left'
+                          ? 'items-center justify-end pr-[4%]'
+                          : pos.side === 'right'
+                            ? 'items-center justify-start pl-[4%]'
+                            : 'items-center justify-center'
+                  }`}
+                >
                   {playersHere.map((p) => {
                     const isTurnToken = p.id === current.id;
                     const tooltipVertical =
@@ -1352,12 +1366,14 @@ export const BoardView: React.FC<BoardViewProps> = ({
                           skin={p.skin}
                           className={
                             playersHere.length > 3
-                              ? 'h-[2.6cqw] w-[2.6cqw] max-h-[22px] max-w-[22px]'
+                              ? 'h-[2.3cqw] w-[2.3cqw] max-h-[19px] max-w-[19px]'
                               : playersHere.length > 2
-                                ? 'h-[3.0cqw] w-[3.0cqw] max-h-[25px] max-w-[25px]'
+                                ? 'h-[2.6cqw] w-[2.6cqw] max-h-[22px] max-w-[22px]'
                                 : isCompact4x4
-                                  ? 'h-[4.8cqw] w-[4.8cqw] max-h-[36px] max-w-[36px]'
-                                  : 'h-[3.6cqw] w-[3.6cqw] max-h-[30px] max-w-[30px]'
+                                  ? 'h-[4.6cqw] w-[4.6cqw] max-h-[34px] max-w-[34px]'
+                                  : pos.side === 'corner'
+                                    ? 'h-[3.4cqw] w-[3.4cqw] max-h-[28px] max-w-[28px]'
+                                    : 'h-[2.8cqw] w-[2.8cqw] max-h-[23px] max-w-[23px]'
                           }
                         />
                         {hoveredPlayerId === p.id && (
@@ -1460,9 +1476,9 @@ export const BoardView: React.FC<BoardViewProps> = ({
             />
           </div>
 
-          {/* Transparent Fading Live Activity Log Feed — visible on desktop (7 lines) & mobile/tablet portrait (4 compact lines) */}
+          {/* Transparent Fading Live Activity Log Feed — renders real F4TName iframes inside Free4Talk */}
           <div
-            className={`board-center-desktop-only pointer-events-none w-full max-w-[400px] flex-col items-center gap-1 text-center ${
+            className={`board-center-desktop-only font-f4t pointer-events-none w-full max-w-[400px] flex-col items-center gap-1 text-center ${
               isCompact4x4 ? 'mt-2' : 'mt-3.5'
             }`}
           >
@@ -1471,8 +1487,55 @@ export const BoardView: React.FC<BoardViewProps> = ({
               const logSpace =
                 entry.spaceIndex !== undefined ? boardSpaces[entry.spaceIndex] : undefined;
               const opacity = Math.max(0.24, 1 - idx * 0.13);
+              const textColor = idx === 0 ? '#ffffff' : '#b9b0d4';
 
-              let textContent: React.ReactNode = <span className="truncate">{entry.text}</span>;
+              const renderRichSegment = (segment: string, keyPrefix: string, isStart: boolean): React.ReactNode[] => {
+                if (!inFree4Talk || !segment) return segment ? [<span key={`${keyPrefix}-t`}>{segment}</span>] : [];
+                const realPlayers = game.players
+                  .filter((p) => !p.isBot && p.name && !p.id.startsWith('local-'))
+                  .sort((a, b) => b.name.length - a.name.length);
+                if (realPlayers.length === 0) return [<span key={`${keyPrefix}-t`}>{segment}</span>];
+
+                const escaped = realPlayers.map((p) => p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+                const regex = new RegExp(`(${escaped.join('|')})`, 'g');
+                const parts = segment.split(regex);
+                return parts
+                  .filter((part) => part.length > 0)
+                  .map((part, pi) => {
+                    const matched = realPlayers.find((p) => p.name === part);
+                    if (matched) {
+                      return (
+                        <F4TName
+                          key={`${keyPrefix}-p-${pi}`}
+                          userId={matched.id}
+                          isBot={matched.isBot}
+                          fallbackName={matched.name}
+                          inFree4Talk={inFree4Talk}
+                          width={64}
+                          height={15}
+                          fontSize={11}
+                          fontWeight={idx === 0 ? 700 : 600}
+                          color={textColor}
+                          textAlign={isStart && pi === 0 ? 'right' : 'center'}
+                        />
+                      );
+                    }
+                    return (
+                      <span
+                        key={`${keyPrefix}-s-${pi}`}
+                        className="inline-flex h-[15px] items-center truncate leading-[15px]"
+                      >
+                        {part}
+                      </span>
+                    );
+                  });
+              };
+
+              let textContent: React.ReactNode = (
+                <span className="inline-flex max-w-full items-center gap-0.5 truncate">
+                  {renderRichSegment(entry.text, `d-${entry.id}`, true)}
+                </span>
+              );
               if (logSpace) {
                 const splitIdx = entry.text.indexOf(logSpace.name);
                 if (splitIdx >= 0) {
@@ -1480,17 +1543,19 @@ export const BoardView: React.FC<BoardViewProps> = ({
                   const after = entry.text.slice(splitIdx + logSpace.name.length);
                   textContent = (
                     <span className="inline-flex max-w-full items-center gap-1 truncate">
-                      {before && <span className="truncate">{before}</span>}
+                      {before && renderRichSegment(before, `db-${entry.id}`, true)}
                       {renderLogIcon(logSpace)}
-                      <span className="shrink-0">{logSpace.name}</span>
-                      {after && <span className="truncate">{after}</span>}
+                      <span className="inline-flex h-[15px] shrink-0 items-center leading-[15px]">
+                        {logSpace.name}
+                      </span>
+                      {after && renderRichSegment(after, `da-${entry.id}`, false)}
                     </span>
                   );
                 } else {
                   textContent = (
                     <span className="inline-flex max-w-full items-center gap-1 truncate">
                       {renderLogIcon(logSpace)}
-                      <span className="truncate">{entry.text}</span>
+                      {renderRichSegment(entry.text, `df-${entry.id}`, true)}
                     </span>
                   );
                 }
@@ -1499,12 +1564,12 @@ export const BoardView: React.FC<BoardViewProps> = ({
               return (
                 <div
                   key={entry.id}
-                  className={`flex max-w-full items-center justify-center gap-1.5 text-[11px] leading-snug ${
+                  className={`flex max-w-full items-center justify-center gap-1.5 text-[11px] leading-[15px] ${
                     idx === 0 ? 'font-bold text-white' : 'font-medium text-[#b9b0d4]'
                   }`}
                   style={{ opacity }}
                 >
-                  {actor && <EyeToken color={actor.color} skin={actor.skin} size={13} />}
+                  {actor && <EyeToken color={actor.color} skin={actor.skin} size={13} className="shrink-0" />}
                   {textContent}
                 </div>
               );
@@ -1512,23 +1577,64 @@ export const BoardView: React.FC<BoardViewProps> = ({
           </div>
 
           <div
-            className={`board-center-mobile-log pointer-events-none mt-1.5 w-full max-w-[92%] flex-col items-center gap-0.5 text-center ${
+            className={`board-center-mobile-log font-f4t pointer-events-none mt-1.5 w-full max-w-[94%] flex-col items-center gap-0.5 text-center ${
               isCompact4x4 ? 'hidden' : ''
             }`}
           >
             {game.log.slice(0, 4).map((entry, idx) => {
               const actor = entry.actorId ? getPlayerById(game, entry.actorId) : undefined;
-              const opacity = Math.max(0.28, 1 - idx * 0.22);
+              const opacity = Math.max(0.32, 1 - idx * 0.22);
+              const textColor = idx === 0 ? '#ffffff' : '#b9b0d4';
+
+              const renderMobileText = () => {
+                if (!inFree4Talk) return <span className="truncate">{entry.text}</span>;
+                const realPlayers = game.players
+                  .filter((p) => !p.isBot && p.name && !p.id.startsWith('local-'))
+                  .sort((a, b) => b.name.length - a.name.length);
+                if (realPlayers.length === 0) return <span className="truncate">{entry.text}</span>;
+                const escaped = realPlayers.map((p) => p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+                const regex = new RegExp(`(${escaped.join('|')})`, 'g');
+                const parts = entry.text.split(regex).filter((part) => part.length > 0);
+                return parts.map((part, pi) => {
+                  const matched = realPlayers.find((p) => p.name === part);
+                  if (matched) {
+                    return (
+                      <F4TName
+                        key={`m-${entry.id}-p-${pi}`}
+                        userId={matched.id}
+                        isBot={matched.isBot}
+                        fallbackName={matched.name}
+                        inFree4Talk={inFree4Talk}
+                        width={54}
+                        height={14}
+                        fontSize={10}
+                        fontWeight={idx === 0 ? 700 : 600}
+                        color={textColor}
+                        textAlign={pi === 0 ? 'right' : 'center'}
+                      />
+                    );
+                  }
+                  return (
+                    <span
+                      key={`m-${entry.id}-s-${pi}`}
+                      className="inline-flex h-[14px] items-center truncate leading-[14px]"
+                    >
+                      {part}
+                    </span>
+                  );
+                });
+              };
+
               return (
                 <div
                   key={entry.id}
-                  className={`flex max-w-full items-center justify-center gap-1 truncate text-[clamp(9px,2.5cqw,12px)] leading-tight ${
+                  className={`flex max-w-full items-center justify-center gap-0.5 truncate text-[10px] leading-[14px] ${
                     idx === 0 ? 'font-bold text-white' : 'font-medium text-[#b9b0d4]'
                   }`}
                   style={{ opacity }}
                 >
-                  {actor && <EyeToken color={actor.color} skin={actor.skin} size={11} className="shrink-0" />}
-                  <span className="truncate">{entry.text}</span>
+                  {actor && <EyeToken color={actor.color} skin={actor.skin} size={11} className="mr-0.5 shrink-0" />}
+                  {renderMobileText()}
                 </div>
               );
             })}

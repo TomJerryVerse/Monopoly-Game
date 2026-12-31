@@ -97,7 +97,7 @@ const LOCAL_USER_ID = 'local-player';
 
 function makeEmptyLobby(
   hostId: string,
-  maxPlayers = 6,
+  maxPlayers = 2,
   settings: GameSettings = DEFAULT_GAME_SETTINGS,
   hostColor: string = PLAYER_COLORS[2],
   hostSkin: AppearanceSkinId = 'classic'
@@ -183,7 +183,7 @@ export default function App() {
 
   const [screen, setScreen] = useState<AppScreen>('TITLE');
   const [titleTab, setTitleTab] = useState<'FRIENDS' | 'SOLO'>('FRIENDS');
-  const [soloBotCount, setSoloBotCount] = useState<number>(4);
+  const [soloBotCount, setSoloBotCount] = useState<number>(2);
   const [soloSettings, setSoloSettings] = useState<GameSettings>(DEFAULT_GAME_SETTINGS);
   const [myColor, setMyColor] = useState<string>(PLAYER_COLORS[2]); // Bright green default
   const [mySkin, setMySkin] = useState<AppearanceSkinId>('classic');
@@ -1167,7 +1167,7 @@ export default function App() {
       {banner && (
         <div
           key={banner.seq}
-          className="animate-f4t-banner font-f4t pointer-events-none fixed top-[48px] left-1/2 z-[60] flex max-w-[94vw] items-center gap-1.5 rounded-xl border border-[#7c5cff]/75 bg-[#1e1633] px-4 py-2 text-[13px] font-bold leading-[18px] text-[#f5f2ff] shadow-2xl sm:top-[19%] [@media(max-height:520px)]:top-2.5"
+          className="animate-f4t-banner font-f4t pointer-events-none fixed top-[42px] left-1/2 z-[60] flex max-w-[94vw] items-center gap-1.5 rounded-xl border border-[#8e75ff] bg-[#1b1230] px-4 py-2 text-[13px] font-bold leading-[18px] text-[#f5f2ff] shadow-[0_12px_32px_rgba(0,0,0,0.68)] sm:top-[19%] [@media(max-height:520px)_and_(min-width:560px)]:top-2.5"
         >
           {banner.actorId && (
             <F4TName
@@ -1434,28 +1434,28 @@ export default function App() {
         }
 
         return (
-          <div className="scroll-thin relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto p-3 sm:p-5 [@media(max-height:520px)]:p-2.5">
-            <div className="my-auto w-full max-w-[400px] rounded-2xl border border-[#34274f] bg-[#1a1329]/95 p-5 shadow-[0_24px_70px_rgba(0,0,0,0.65)] sm:p-6 [@media(max-height:520px)]:max-w-[700px] [@media(max-height:520px)]:p-3.5">
+          <div className="scroll-thin relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto p-3 sm:p-5 [@media(max-height:520px)_and_(min-width:560px)]:p-2.5">
+            <div className="my-auto w-full max-w-[400px] rounded-2xl border border-[#34274f] bg-[#1a1329]/95 p-5 shadow-[0_24px_70px_rgba(0,0,0,0.65)] sm:p-6 [@media(max-height:520px)_and_(min-width:560px)]:max-w-[700px] [@media(max-height:520px)_and_(min-width:560px)]:p-3.5">
               {/* Brand Header */}
-              <div className="flex flex-col items-center text-center [@media(max-height:520px)]:flex-row [@media(max-height:520px)]:justify-between [@media(max-height:520px)]:gap-3 [@media(max-height:520px)]:border-b [@media(max-height:520px)]:border-[#2f2347] [@media(max-height:520px)]:pb-2.5">
-                <div className="monopoly-logo-banner rounded-xl px-5 py-2 text-[22px] font-black tracking-[0.09em] text-white uppercase sm:px-6 sm:text-[26px] [@media(max-height:520px)]:rounded-lg [@media(max-height:520px)]:px-3.5 [@media(max-height:520px)]:py-1 [@media(max-height:520px)]:text-[16px]">
+              <div className="flex flex-col items-center text-center [@media(max-height:520px)_and_(min-width:560px)]:flex-row [@media(max-height:520px)_and_(min-width:560px)]:justify-between [@media(max-height:520px)_and_(min-width:560px)]:gap-3 [@media(max-height:520px)_and_(min-width:560px)]:border-b [@media(max-height:520px)_and_(min-width:560px)]:border-[#2f2347] [@media(max-height:520px)_and_(min-width:560px)]:pb-2.5">
+                <div className="monopoly-logo-banner whitespace-nowrap rounded-xl px-5 py-2 text-[20px] font-black tracking-[0.09em] text-white uppercase sm:px-6 sm:text-[26px] [@media(max-height:520px)_and_(min-width:560px)]:rounded-lg [@media(max-height:520px)_and_(min-width:560px)]:px-3.5 [@media(max-height:520px)_and_(min-width:560px)]:py-1 [@media(max-height:520px)_and_(min-width:560px)]:text-[16px]">
                   MONOPOLY GAME
                 </div>
-                <div className="mt-2.5 flex items-center gap-2.5 [@media(max-height:520px)]:mt-0">
-                  <DieFace value={5} size={22} />
-                  <span className="text-xs font-semibold text-[#c5bde0]">
+                <div className="mt-2.5 flex items-center gap-2 whitespace-nowrap [@media(max-height:520px)_and_(min-width:560px)]:mt-0">
+                  <DieFace value={5} size={20} />
+                  <span className="whitespace-nowrap text-xs font-semibold text-[#c5bde0]">
                     {inFree4Talk ? `Voice Room · ${participantCount} online` : '2–8 Players · Fast & Official'}
                   </span>
-                  <DieFace value={6} size={22} />
+                  <DieFace value={6} size={20} />
                 </div>
               </div>
 
               {/* Free4Talk GUEST Waiting View */}
               {inFree4Talk && !isOwner ? (
-                <div className="mt-5 [@media(max-height:520px)]:mt-3">
-                  <div className="rounded-xl border border-[#34274f] bg-[#211834] p-5 text-center [@media(max-height:520px)]:p-3.5">
-                    <Users size={28} className="mx-auto text-[#a78bfa]" />
-                    <div className="mt-2.5 text-sm font-bold text-[#f5f2ff]">
+                <div className="mt-4">
+                  <div className="rounded-xl border border-[#34274f] bg-[#211834] p-4 text-center sm:p-5">
+                    <Users size={26} className="mx-auto text-[#a78bfa]" />
+                    <div className="mt-2 text-sm font-bold text-[#f5f2ff]">
                       Waiting for host…
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-[#9489b3]">
@@ -1464,14 +1464,14 @@ export default function App() {
                   </div>
                 </div>
               ) : (
-                <div className="mt-5 space-y-3 [@media(max-height:520px)]:mt-3 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-2 [@media(max-height:520px)]:items-start [@media(max-height:520px)]:gap-2.5 [@media(max-height:520px)]:space-y-0">
+                <div className="mt-5 space-y-3 [@media(max-height:520px)_and_(min-width:560px)]:mt-3 [@media(max-height:520px)_and_(min-width:560px)]:grid [@media(max-height:520px)_and_(min-width:560px)]:grid-cols-2 [@media(max-height:520px)_and_(min-width:560px)]:items-start [@media(max-height:520px)_and_(min-width:560px)]:gap-2.5 [@media(max-height:520px)_and_(min-width:560px)]:space-y-0">
                   {/* Owner Mode Switch inside Free4Talk */}
                   {inFree4Talk && (
-                    <div className="flex gap-1 rounded-xl bg-[#130d20] p-1 [@media(max-height:520px)]:col-span-2">
+                    <div className="flex gap-1 rounded-xl bg-[#130d20] p-1 [@media(max-height:520px)_and_(min-width:560px)]:col-span-2">
                       <button
                         type="button"
                         onClick={() => setTitleTab('FRIENDS')}
-                        className={`min-h-[40px] flex-1 rounded-lg text-xs font-bold transition [@media(max-height:520px)]:min-h-[34px] ${
+                        className={`min-h-[40px] flex-1 rounded-lg text-xs font-bold transition [@media(max-height:520px)_and_(min-width:560px)]:min-h-[34px] ${
                           titleTab === 'FRIENDS'
                             ? 'bg-[#6b4eff] text-white shadow'
                             : 'text-[#9489b3] hover:text-white'
@@ -2226,7 +2226,7 @@ export default function App() {
         return (
         <div className="flex h-full min-h-0 flex-col">
           {/* Mobile/tablet-portrait-only slim utility icon bar (NO logo/title/vacation pot) */}
-          <div className="game-utility-bar-mobile shrink-0">
+          <div className={`game-utility-bar-mobile shrink-0 ${inFree4Talk ? 'mt-3' : ''}`}>
             {utilityButtons}
           </div>
 
@@ -2358,7 +2358,7 @@ export default function App() {
                 )}
 
                 {/* Floating Controls Row Directly Below the Board */}
-                <div className="relative z-40 mx-auto flex w-full max-w-[640px] items-center justify-between gap-2 px-3 pb-2.5 pt-1.5 sm:px-4">
+                <div className="game-portrait-controls-row relative z-40 mx-auto flex w-full max-w-[640px] items-center justify-between gap-2 px-3 pb-2.5 pt-1.5 sm:px-4">
                   {/* Left: Players & My Properties Sheet Toggle */}
                   <button
                     type="button"
@@ -2425,7 +2425,11 @@ export default function App() {
                 </div>
 
                 {/* Docked Collapsed Bottom Sheet (Action Button + Horizontal Player Chips) */}
-                <div className="relative z-20 rounded-t-2xl border-t border-[#3b2d59] bg-[#1a1329]/98 px-3 pt-1.5 pb-[max(10px,env(safe-area-inset-bottom))] shadow-[0_-10px_32px_rgba(0,0,0,0.5)]">
+                <div
+                  className={`game-portrait-sheet relative z-20 rounded-t-2xl border-t border-[#3b2d59] bg-[#1a1329]/98 px-3 pt-1.5 shadow-[0_-10px_32px_rgba(0,0,0,0.5)] ${
+                    inFree4Talk ? 'pb-[max(22px,env(safe-area-inset-bottom))]' : 'pb-[max(10px,env(safe-area-inset-bottom))]'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => {

@@ -205,28 +205,28 @@ body,
   cursor: pointer;
 }
 
-/* Pure translate banner animation (zero scale overshoot next to F4T iframes!) */
+/* Pure translate banner animation (zero scale overshoot next to F4T iframes, crisp exit with no ghosting) */
 @keyframes popBanner {
   0% {
     opacity: 0;
-    transform: translate(-50%, -14px);
+    transform: translate(-50%, -12px);
   }
-  16% {
+  8% {
     opacity: 1;
     transform: translate(-50%, 0px);
   }
-  82% {
+  88% {
     opacity: 1;
     transform: translate(-50%, 0px);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -10px);
+    transform: translate(-50%, -8px);
   }
 }
 
 .animate-f4t-banner {
-  animation: popBanner 2.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: popBanner 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes tokenFloat {
@@ -566,8 +566,26 @@ body,
   }
 }
 
-/* Compact phone-landscape (<= 520px tall): true 3-column non-overlapping row (left rail | board | right rail) */
-@media (max-height: 520px) {
+/* Compact split-screen portrait (e.g. Free4Talk top half ~400x460): keep full vertical board, NO crushed side rails! */
+@media (max-height: 540px) and (max-width: 559px) {
+  .game-utility-bar-mobile {
+    height: 26px;
+    padding-top: 2px;
+  }
+  .board-center-mobile-log {
+    display: none !important;
+  }
+  .game-portrait-controls-row {
+    padding-top: 3px !important;
+    padding-bottom: 4px !important;
+  }
+  .game-portrait-sheet {
+    padding-top: 4px !important;
+  }
+}
+
+/* Compact phone-landscape (<= 520px tall AND >= 560px wide): true 3-column non-overlapping row (left rail | board | right rail) */
+@media (max-height: 520px) and (min-width: 560px) {
   .game-utility-bar-mobile {
     display: none !important;
   }
